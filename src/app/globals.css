@@ -86,3 +86,11 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; line-height: 1.1;
 .chip-ok { background: var(--ok-bg); color: var(--teal); }
 .chip-wait { background: var(--amber-bg); color: var(--amber); }
 .chip-bad { background: var(--red-bg); color: var(--red); }
+
+/* Attendance marks: radio buttons shown as P / A / L / E keys, big enough to tap. */
+.mark { display: inline-grid; place-items: center; width: 42px; height: 40px; border: 1px solid var(--rule); border-radius: 8px; font-weight: 700; color: var(--muted); background: #fff; cursor: pointer; user-select: none; }
+.mark-opt input:focus-visible + .mark { outline: 2px solid var(--teal); outline-offset: 2px; }
+.mark-opt input:checked + .mark-present { background: var(--ok-bg); color: var(--teal); border-color: var(--teal); }
+.mark-opt input:checked + .mark-absent { background: var(--red-bg); color: var(--red); border-color: var(--red); }
+.mark-opt input:checked + .mark-late { background: var(--amber-bg); color: var(--amber); border-color: var(--amber); }
+.mark-opt input:checked + .mark-excused { background: var(--soft); color: var(--ink); border-color: var(--ink); }

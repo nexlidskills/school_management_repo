@@ -3,6 +3,8 @@ import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { rows } from "@/lib/db";
 import { currentTerm } from "@/lib/academics-data";
+import { activeTerm, attendancePercent, flagPercent, latestSchoolDay, myArms, studentSummaries } from "@/lib/attendance";
+import { Percent } from "../attendance/tabs";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -57,7 +59,23 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       from students s left join enrollments e on e.student_id = s.id and e.status = 'active'
       left join class_arms a on a.id = e.class_arm_id left join classes c on c.id = a.class_id
       order by s.date_of_birth`) : [];
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children };
+    // Attendance on the latest school day, and students below the flag this term.
+    const attTerm = enabled.has("attendance") && enabled.has("academics") && role !== "bursar" ? await activeTerm(tx) : undefined;
+    const att = attTerm ? await (async () => {
+      const day = await latestSchoolDay(tx, attTerm);
+      const flag = await flagPercent(tx);
+      const termTo = day ?? attTerm.starts_on;
+      const summaries = await studentSummaries(tx, attTerm.starts_on, termTo);
+      if (role === "parent") return { day, flag, summaries, arms: [], taken: [] as number[], absent: 0 };
+      const arms = (await myArms(tx, attTerm)).filter((a) => a.students > 0);
+      const regs = day ? await rows<{ class_arm_id: number; absent: number }>(tx, sql`
+        select g.class_arm_id, count(*) filter (where r.status = 'absent')::int absent
+        from attendance_registers g left join attendance_records r on r.register_id = g.id
+        where g.taken_on = ${day}::date group by g.class_arm_id`) : [];
+      const mine = regs.filter((r) => arms.some((a) => a.id === r.class_arm_id));
+      return { day, flag, summaries, arms, taken: mine.map((r) => r.class_arm_id), absent: mine.reduce((n, r) => n + r.absent, 0) };
+    })() : null;
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -96,6 +114,19 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           <Stat value={data.school.plan} label="Plan" note={`${enabled.size} of ${data.feats.length} features`} />
         </StatRow>
       ) : null}
+      {data.att && data.att.day && role !== "parent" ? (() => {
+        const a = data.att;
+        const low = a.summaries.filter((x) => { const p = attendancePercent(x); return p !== null && p < a.flag; }).length;
+        return (
+          <Section title={`Attendance, ${formatDate(a.day)}`} aside={<Link href="/attendance" className="text-sm text-teal underline">Open attendance</Link>}>
+            <p className="text-sm">
+              <b>{a.taken.length} of {a.arms.length}</b> class registers taken{role === "teacher" ? " for your classes" : ""} · <b>{a.absent}</b> absent
+              · <b>{low}</b> student{low === 1 ? "" : "s"} below {a.flag}% this term
+            </p>
+          </Section>
+        );
+      })() : null}
+
       {role === "bursar" && enabled.has("academics") ? (
         <StatRow>
           <Stat value={activeStudents} label="Active students" />
@@ -113,7 +144,14 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               {data.myClasses.map((c) => (
                 <li key={c.arm_id} className="flex items-center justify-between gap-3 border-b border-rule py-2.5">
                   <span><b>{c.arm}</b> · {c.students} students<br /><span className="text-sm text-muted">{c.role}</span></span>
-                  <Link href={`/students?arm=${c.arm_id}`} className="btn btn-ghost btn-sm flex-none">Students</Link>
+                  <span className="flex flex-none gap-2">
+                    {data.att?.day && data.att.arms.some((a) => a.id === c.arm_id && a.can_take) ? (
+                      data.att.taken.includes(c.arm_id)
+                        ? <Link href={`/attendance/register?arm=${c.arm_id}&date=${data.att.day}`} className="btn btn-ghost btn-sm">Register taken</Link>
+                        : <Link href={`/attendance/register?arm=${c.arm_id}&date=${data.att.day}`} className="btn btn-sm">Take register</Link>
+                    ) : null}
+                    <Link href={`/students?arm=${c.arm_id}`} className="btn btn-ghost btn-sm">Students</Link>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -128,11 +166,20 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               {data.children.map((c) => (
                 <li key={c.id} className="border-b border-rule py-2.5">
                   <b>{studentName(c)}</b> · {c.arm ?? "not in a class"}<br /><span className="text-sm text-muted">{c.admission_no}</span>
+                  {(() => {
+                    const a = data.att?.summaries.find((x) => x.student_id === c.id);
+                    if (!data.att || !a) return null;
+                    return (
+                      <p className="mt-1 text-sm">
+                        Attendance this term: <Percent value={attendancePercent(a)} flag={data.att.flag} /> · {a.days} days, {a.absent} absent, {a.late} late{a.excused ? `, ${a.excused} excused` : ""}
+                      </p>
+                    );
+                  })()}
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-2 text-sm text-muted">Results, attendance and fees for each child will appear here as those parts of Termly are switched on.</p>
+          <p className="mt-2 text-sm text-muted">Results and fees for each child will appear here as those parts of Termly are switched on.</p>
         </Section>
       ) : null}
 

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
-import { requireSchoolUser, contextOf } from "@/lib/auth/session";
+import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
+import { attendancePercent, flagPercent, type Counts } from "@/lib/attendance";
+import { MarkChip, Percent } from "../../attendance/tabs";
 import { withContext, one, rows } from "@/lib/db";
 import { parseId } from "@/lib/ids";
 import { requireFeature } from "@/lib/guards";
@@ -37,6 +39,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
   const me = await requireSchoolUser("students.view");
   await requireFeature(me, "academics");
   const canManage = roleCan(me.membership.role, "students.manage");
+  const showAttendance = roleCan(me.membership.role, "attendance.view") && (await getSchoolFeatures(me.membership.schoolId)).has("attendance");
 
   const data = await withContext(contextOf(me), async (tx) => {
     const s = await one<Student>(tx, sql`
@@ -69,7 +72,22 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
     const arms = canManage ? await loadArms(tx, session?.id) : [];
     const allGuardians = canManage ? await rows<{ id: number; full_name: string }>(tx, sql`
       select id, full_name from guardians where id not in (select guardian_id from student_guardians where student_id = ${id}) order by full_name`) : [];
-    return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians };
+    // Attendance: totals per term, and the days missed or late in the latest term (Row-Level Security applies).
+    const attendance = showAttendance ? await rows<Counts & { term_id: number; term: string }>(tx, sql`
+      select t.id as term_id, t.name || ', ' || x.name as term, count(*)::int days,
+             count(*) filter (where r.status = 'present')::int present, count(*) filter (where r.status = 'absent')::int absent,
+             count(*) filter (where r.status = 'late')::int late, count(*) filter (where r.status = 'excused')::int excused
+      from attendance_records r join attendance_registers g on g.id = r.register_id
+      join terms t on t.id = g.term_id join academic_sessions x on x.id = t.session_id
+      where r.student_id = ${id} group by t.id, x.name order by t.starts_on desc`) : [];
+    const missed = attendance.length ? await rows<{ taken_on: string; status: string; note: string; arm: string }>(tx, sql`
+      select g.taken_on, r.status, r.note, c.name || ' ' || a.name as arm
+      from attendance_records r join attendance_registers g on g.id = r.register_id
+      join class_arms a on a.id = g.class_arm_id join classes c on c.id = a.class_id
+      where r.student_id = ${id} and g.term_id = ${attendance[0].term_id} and r.status <> 'present'
+      order by g.taken_on desc`) : [];
+    const flag = showAttendance ? await flagPercent(tx) : 75;
+    return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians, attendance, missed, flag };
   });
   if (!data) notFound();
   const { s } = data;
@@ -232,6 +250,40 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
           ) : null}
         </Section>
       </div>
+
+      {showAttendance ? (
+        <Section title="Attendance">
+          {data.attendance.length === 0 ? <Empty>No attendance recorded yet.</Empty> : (
+            <>
+              <div className="tbl-wrap max-w-full overflow-x-auto">
+                <table className="tbl">
+                  <thead><tr><th>Term</th><th className="text-right">Days</th><th className="text-right">Present</th><th className="text-right">Absent</th><th className="text-right">Late</th><th className="text-right">Excused</th><th className="text-right">Attendance</th></tr></thead>
+                  <tbody>
+                    {data.attendance.map((t) => (
+                      <tr key={t.term_id}>
+                        <td>{t.term}</td><td className="text-right tabular-nums">{t.days}</td><td className="text-right tabular-nums">{t.present}</td>
+                        <td className="text-right tabular-nums">{t.absent}</td><td className="text-right tabular-nums">{t.late}</td><td className="text-right tabular-nums">{t.excused}</td>
+                        <td className="text-right"><Percent value={attendancePercent(t)} flag={data.flag} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <h3 className="mt-4 mb-2 font-semibold">Days absent, late or excused in {data.attendance[0].term}</h3>
+              {data.missed.length === 0 ? <Empty>Present every day.</Empty> : (
+                <ul className="grid gap-x-6 sm:grid-cols-2">
+                  {data.missed.map((m) => (
+                    <li key={m.taken_on} className="flex items-center justify-between gap-2 border-b border-rule py-1.5 text-sm">
+                      <span>{formatDate(m.taken_on)}{m.note ? <span className="text-muted"> · {m.note}</span> : null}</span>
+                      <MarkChip mark={m.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </Section>
+      ) : null}
 
       <Section title="Class history">
         <div className="tbl-wrap max-w-full overflow-x-auto">

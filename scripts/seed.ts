@@ -1,6 +1,6 @@
 /**
  * Demo data: plans, feature switches, a platform administrator, three schools
- * and (scripts/seed-academics.ts) classes, staff, families and students. Runs as the OWNER role.
+ * and (scripts/seed-academics.ts, seed-attendance.ts) classes, staff, families, students and attendance. Runs as the OWNER role.
  *
  *   npm run db:seed
  *
@@ -10,6 +10,7 @@
 import { Client } from "pg";
 import { hash } from "@node-rs/argon2";
 import { seedAcademics } from "./seed-academics";
+import { seedAttendance } from "./seed-attendance";
 
 export const DEMO_PASSWORD = "Termly2026!";
 
@@ -137,6 +138,7 @@ export async function seed(connectionString: string, log = console.log) {
     await c.query("select setval(pg_get_serial_sequence('schools','id'), (select max(id) from schools))");
 
     await seedAcademics(c, { GMS: gms, CVA: cva }, userIds);
+    await seedAttendance(c, gms, userIds);
 
     await c.query("commit");
     log("Demo data created. Password for every demo account: " + DEMO_PASSWORD);

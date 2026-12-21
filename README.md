@@ -4,10 +4,11 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 and 1 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0, 1 and 2 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
-> and admissions. Attendance, results, fees and the rest arrive in the phases listed under
+> and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
+> and a low-attendance flag. Results, fees and the rest arrive in the phases listed under
 > [Roadmap](#roadmap).
 
 ## Demo accounts
@@ -29,6 +30,11 @@ schools are fictional.
 Greenfield's demo data has sessions 2025/2026 (closed) and 2026/2027 (first term current), 14 classes
 from Nursery 1 to SS 3, 26 subjects, 8 staff, 13 families and 34 students (one withdrawn, one
 graduated). Crestview has 3 students, one of them the second child of the shared Adeyemi parent.
+
+Greenfield also has a full first term of attendance (64 school days, with Independence Day and a mid-term
+break as holidays) and staff attendance. Tobi Adewale (61%) and Ifeoma Nwachukwu (66%) are below the 75%
+flag. On the last day, 18 Dec 2026, the registers of SS 2 A and Primary 4 A were not taken: Tunde Bakare,
+Primary 4 A's class teacher, can take his.
 
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
@@ -106,17 +112,30 @@ Other commands:
    access never depends on an id being secret. A Crestview user asking for Greenfield's student 38 gets
    "not found", exactly as for a student that does not exist. New sign-in accounts are created through
    `app.create_user()`, which only administrators may call and which never creates a platform admin.
-10. **Sign-in.**
+10. **Attendance** (`db/migrations/0003_attendance.sql`):
+    - registers can only be taken on a school day of the current term: not in the future, not at
+      weekends, not on a holiday;
+    - closing a term locks its attendance;
+    - only the class teacher or an administrator can take or correct a register, and subject teachers
+      can only view it;
+    - a student can only be marked on the register of the class they were in that day;
+    - parents see only their own children's marks, and bursars see none;
+    - registers and marks cannot be deleted, and every register taken or corrected goes in the activity log.
+    The visibility rules are worked out once per query rather than once per row, so they stay fast as
+    years of marks build up.
+    Attendance % = (present + late) ÷ (days marked − excused). Each school sets its own flag (default 75%).
+11. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts` and `tests/academics.test.ts` prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts` and `tests/attendance.test.ts` (58 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
-session, one current term, admission numbering, protected history and one active enrolment per student.
+session, one current term, admission numbering, protected history, one active enrolment per student, and
+the attendance rules above.
 
 ## Deploying (outline)
 
@@ -152,7 +171,7 @@ tests/                       database security tests
 |---|---|
 | **0 (done)** | Foundation: schools, plans, feature switches, users and roles, sign-in, isolation, activity log, platform admin |
 | **1 (done)** | Sessions and terms, classes and arms, subjects, teacher assignments, staff records, students, guardians and families, admissions, transfers and withdrawals |
-| 2 | Attendance |
+| **2 (done)** | Attendance: class registers, staff attendance, holidays, summaries, low-attendance flag |
 | 3 | Assessment setup, score entry, result approval, report cards (PDF) |
 | 4 | Fees, invoices, payments, receipts, reversals, statements |
 | 5 | Parent portal and announcements |
