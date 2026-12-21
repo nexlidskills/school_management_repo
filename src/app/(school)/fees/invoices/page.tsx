@@ -5,6 +5,8 @@ import { withContext } from "@/lib/db";
 import { chosenFinanceTerm, classTotals, listInvoices } from "@/lib/finance";
 import { Empty, PageHeader } from "@/components/ui";
 import { FeesTabs, InvoiceChip, Money, feesUser } from "../ui";
+import { pageFrom, pageInfo } from "@/lib/paging";
+import { Pager } from "@/components/pager";
 
 export const metadata: Metadata = { title: "Bills" };
 
@@ -20,17 +22,19 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/fees/in
   const cls = str(sp.class);
   const q = str(sp.q)?.slice(0, 60) ?? "";
 
+  const page = pageFrom(sp.page);
   const data = await withContext(contextOf(me), async (tx) => {
     const { terms, term } = await chosenFinanceTerm(tx, sp.term);
     if (!term) return null;
-    const list = await listInvoices(tx, { termId: term.id, cls, state, q });
+    const list = await listInvoices(tx, { termId: term.id, cls, state, q }, page);
     const classes = await classTotals(tx, term.id);
     return { terms, term, list, classes };
   });
   if (!data) return <PageHeader title="Bills" intro="There are no terms yet." />;
   const { terms, term, list, classes } = data;
-  const total = list.reduce((s, i) => s + (i.status === "issued" ? Number(i.total_kobo) : 0), 0);
-  const paid = list.reduce((s, i) => s + (i.status === "issued" ? Number(i.paid_kobo) : 0), 0);
+  const info = pageInfo(list, page);
+  const total = Number(list[0]?.sum_total ?? 0);
+  const paid = Number(list[0]?.sum_paid ?? 0);
 
   return (
     <>
@@ -67,7 +71,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/fees/in
 
       {list.length ? (
         <>
-          <p className="mb-2 text-sm text-muted">{list.length} bill{list.length === 1 ? "" : "s"} · billed <Money k={total} /> · paid <Money k={paid} /> · outstanding <Money k={total - paid} strong /></p>
+          <p className="mb-2 text-sm text-muted">{info.total} bill{info.total === 1 ? "" : "s"} · billed <Money k={total} /> · paid <Money k={paid} /> · outstanding <Money k={total - paid} strong /></p>
           <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>Bill</th><th>Student</th><th>Class</th><th className="text-right">Total</th><th className="text-right">Paid</th><th className="text-right">Balance</th><th>Status</th></tr></thead>
@@ -87,6 +91,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<"/fees/in
               </tbody>
             </table>
           </div>
+          <Pager info={info} path="/fees/invoices" params={sp} />
         </>
       ) : <Empty>No bills match. {state === "all" && !cls && !q ? <Link className="underline" href={`/fees/setup?term=${term.id}#issue`}>Issue this term&apos;s bills</Link> : null}</Empty>}
     </>

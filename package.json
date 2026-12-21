@@ -11,7 +11,11 @@
     "db:seed": "node --env-file=.env.local --import tsx scripts/seed.ts",
     "db:reset": "node --env-file=.env.local --import tsx scripts/reset.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:setup": "node --env-file-if-exists=.env.production.local --import tsx scripts/setup.ts",
+    "db:backup": "node --env-file-if-exists=.env.local --import tsx scripts/backup.ts",
+    "db:restore-drill": "node --env-file-if-exists=.env.local --import tsx scripts/restore-drill.ts",
+    "db:backup:prod": "node --env-file=.env.production.local --import tsx scripts/backup.ts"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",

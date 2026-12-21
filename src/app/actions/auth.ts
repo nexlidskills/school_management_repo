@@ -7,7 +7,7 @@ import { eq } from "drizzle-orm";
 import { pool, withContext } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { normalizeIdentifier } from "@/lib/identifiers";
-import { hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
+import { burnPasswordCheck, hashPassword, passwordProblem, verifyPassword } from "@/lib/auth/password";
 import {
   contextOf, createSession, destroySession, getCurrentUser, requestIp, signOutOtherSessions, switchMembership,
 } from "@/lib/auth/session";
@@ -24,9 +24,14 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (!identifier || !password) return { error: "Enter your email address or phone number, and your password." };
 
   const ip = await requestIp();
+  const throttled = (await pool.query<{ t: string | null }>("select app.auth_throttled($1, $2) as t", [identifier, ip])).rows[0]?.t;
+  if (throttled) {
+    return { error: "Too many failed sign-in attempts. Please wait 15 minutes and try again, or ask your school to reset your password." };
+  }
   const found = await pool.query("select * from app.auth_find_user($1)", [identifier]);
   const u = found.rows[0];
   if (!u) {
+    await burnPasswordCheck(password);
     await pool.query("select app.auth_register_attempt(null, $1, false, 'unknown user', $2)", [identifier, ip]);
     return { error: GENERIC };
   }

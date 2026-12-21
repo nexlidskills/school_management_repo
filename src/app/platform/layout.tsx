@@ -12,6 +12,7 @@ export default async function PlatformLayout({ children }: LayoutProps<"/platfor
         { href: "/platform", label: "Schools" },
         { href: "/platform/schools/new", label: "Add a school" },
         { href: "/platform/activity", label: "Platform activity" },
+        { href: "/platform/help", label: "Help" },
       ]}
       userName={me.fullName}
       userRole="Platform administrator"

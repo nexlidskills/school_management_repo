@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { one, rows, type Tx } from "@/lib/db";
 import { parseId } from "@/lib/ids";
+import { PAGE_SIZE, pageSql } from "@/lib/paging";
 import type { TermRow } from "@/lib/attendance";
 export { naira, nairaPlain, parseNaira, METHOD_LABELS, CATEGORY_LABELS, ADJ_KIND_LABELS, invoiceState } from "@/lib/money";
 
@@ -58,11 +59,14 @@ export type InvoiceListRow = {
   class_label: string; issued_on: string; due_on: string; total_kobo: number; paid_kobo: number; status: string;
 };
 
-export async function listInvoices(tx: Tx, f: { termId: number; cls?: string | null; state?: string | null; q?: string | null }) {
+/** Bills of a term matching the filters, one page at a time, with totals over every matching issued bill. */
+export async function listInvoices(tx: Tx, f: { termId: number; cls?: string | null; state?: string | null; q?: string | null }, page = 1, size = PAGE_SIZE) {
   const q = f.q?.trim() ? `%${f.q.trim().toLowerCase()}%` : null;
-  return rows<InvoiceListRow>(tx, sql`
+  return rows<InvoiceListRow & { total_rows: number; sum_total: number; sum_paid: number }>(tx, sql`
     select i.id, i.invoice_no, i.kind, i.title, i.student_id, s.first_name || ' ' || s.last_name as student, s.admission_no,
-           i.class_label, i.issued_on, i.due_on, i.total_kobo, i.paid_kobo, i.status
+           i.class_label, i.issued_on, i.due_on, i.total_kobo, i.paid_kobo, i.status, count(*) over ()::int as total_rows,
+           coalesce(sum(i.total_kobo) filter (where i.status = 'issued') over (), 0)::bigint as sum_total,
+           coalesce(sum(i.paid_kobo) filter (where i.status = 'issued') over (), 0)::bigint as sum_paid
     from invoices i join students s on s.id = i.student_id
     where i.term_id = ${f.termId}
       and (${f.cls ?? null}::text is null or i.class_label = ${f.cls ?? null})
@@ -74,7 +78,8 @@ export async function listInvoices(tx: Tx, f: { termId: number; cls?: string | n
             when 'paid' then i.status = 'issued' and i.paid_kobo = i.total_kobo
             when 'cancelled' then i.status = 'cancelled'
             else true end
-    order by i.class_label, s.last_name, s.first_name, i.id`);
+    order by i.class_label, s.last_name, s.first_name, i.id
+    ${pageSql(page, size)}`);
 }
 
 export type InvoiceDetail = InvoiceListRow & {
@@ -152,17 +157,22 @@ const PAYMENT_COLUMNS = sql`
   coalesce((select sum(a.amount_kobo) from payment_allocations a where a.payment_id = p.id), 0)::bigint as allocated,
   exists (select 1 from payment_reversals r where r.payment_id = p.id and r.status = 'pending') as pending_reversal`;
 
-export async function listPayments(tx: Tx, f: { from: string; to: string; method?: string | null; q?: string | null }) {
+export type PagedPayment = PaymentRow & { total_rows: number; valid_n: number; valid_sum: number };
+
+/** Payments matching the filters, one page at a time, with counts and the valid total over every matching payment. */
+export async function listPayments(tx: Tx, f: { from: string; to: string; method?: string | null; q?: string | null }, page = 1, size = PAGE_SIZE) {
   const q = f.q?.trim() ? `%${f.q.trim().toLowerCase()}%` : null;
-  return rows<PaymentRow>(tx, sql`
-    select ${PAYMENT_COLUMNS}
+  return rows<PagedPayment>(tx, sql`
+    select ${PAYMENT_COLUMNS}, count(*) over ()::int as total_rows,
+           count(*) filter (where p.status = 'valid') over ()::int as valid_n,
+           coalesce(sum(p.amount_kobo) filter (where p.status = 'valid') over (), 0)::bigint as valid_sum
     from payments p join students s on s.id = p.student_id left join families f on f.id = p.family_id
     where p.received_on between ${f.from}::date and ${f.to}::date
       and (${f.method ?? null}::text is null or p.method = ${f.method ?? null})
       and (${q}::text is null or lower(s.first_name || ' ' || s.last_name) like ${q} or lower(p.receipt_no) like ${q}
            or lower(p.reference) like ${q} or lower(p.payer_name) like ${q} or lower(coalesce(f.name, '')) like ${q})
     order by p.received_on desc, p.id desc
-    limit 500`);
+    ${pageSql(page, size)}`);
 }
 
 export async function paymentById(tx: Tx, id: number) {

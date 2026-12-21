@@ -4,7 +4,7 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 to 8 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 9 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
@@ -21,8 +21,9 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > principal's decision for every student (promote, repeat or graduate), and the move to the new session in one
 > step, with unpaid fees shown as arrears on new bills. Phase 8 adds **Reports**: 19 academic, financial and
 > administrative reports with filters (session, term, class, date range, student), on screen or downloaded as CSV
-> or PDF, and fuller dashboards for each role. The rest arrives in the phases listed under
-> [Roadmap](#roadmap).
+> or PDF, and fuller dashboards for each role. Phase 9 prepares the launch: a security review, sign-in throttling,
+> database indexes and paged lists, a health check, backups with a tested restore, a first-run setup for
+> production, an in-app **Help** guide for every role and the [deployment guide](DEPLOY.md).
 
 ## Demo accounts
 
@@ -88,6 +89,10 @@ results (broadsheet)** for Third term, 2025/2026 and Primary 3 A, **Outstanding 
 **Withdrawn and transferred students**, then download it as CSV or PDF. Each download appears in the activity log.
 Crestview's plan has no Reports.
 
+Help: **Help** in the menu shows step-by-step instructions for the signed-in person's role, limited to what
+their school's plan includes. The **Activity log** holds demo entries for the seeded bills, payments, reversals,
+discounts, results, announcements, payroll and expenses, 50 to a page.
+
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
 demo/test school), **Crestview = 2**, **St. Bridget's = 3**. A school created on the platform gets the
@@ -127,6 +132,9 @@ Other commands:
 | `npm test` | Rebuilds the test database and runs the isolation and security tests |
 | `npm run db:migrate` | Applies new migrations only, which is safe on a live database |
 | `npm run db:reset` | **Development only.** Wipes the database and reloads the demo data |
+| `npm run db:backup` | Saves a backup of the local database to `backups/` |
+| `npm run db:restore-drill` | Restores a fresh backup into an empty database and checks every table, policy and function |
+| `npm run db:setup` | **Production.** Applies migrations, adds plans and creates the first platform admin (see [DEPLOY.md](DEPLOY.md)) |
 | `npm run typecheck` / `npm run lint` / `npm run build` | Code checks and production build |
 
 ## How school data is kept separate
@@ -242,30 +250,39 @@ Other commands:
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
+   - Ten failures for one email or phone, or thirty from one network address, within 15 minutes pause
+     sign-in for it, and an unknown account takes as long to refuse as a wrong password.
+18. **Launch hardening** (Phase 9):
+    - database functions can be run only by `sms_app`, never by `PUBLIC` (or Supabase's `anon` and
+      `authenticated` roles); the login-history clean-up runs only as the owner;
+    - the app refuses to start its database work if `DATABASE_URL` connects as a login that bypasses
+      Row-Level Security (a superuser, the owner or any table owner);
+    - pages send a strict Content-Security-Policy, HSTS and anti-framing headers; production connections can
+      require TLS with the provider's certificate;
+    - every foreign key used for lookups has an index, and long lists (students, bills, payments, expenses,
+      activity log) are paged.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts`, `tests/payroll.test.ts`, `tests/promotion.test.ts` and `tests/reports.test.ts` (142 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts`, `tests/payroll.test.ts`, `tests/promotion.test.ts`, `tests/reports.test.ts`, `tests/hardening.test.ts`, `tests/paging.test.ts` and `tests/help.test.ts` (152 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
 the attendance, results, fees, announcement, payroll, expense and promotion rules above.
 
-## Deploying (outline)
+## Deploying
 
-The plan is **Supabase** for PostgreSQL and **Vercel** for the app.
-
-1. Create a Supabase project. In its SQL editor, run `db/roles.sql` with a strong password.
-2. Set `DATABASE_OWNER_URL` to the project's `postgres` connection string and run `npm run db:migrate`.
-   Never run `db:reset` against production.
-3. In Vercel, import the repository and set `DATABASE_URL` to the **`sms_app`** connection string
-   (Supabase's pooled connection). The app must never get the owner connection.
-4. Create your own platform administrator. The demo seed is for development only.
+**[DEPLOY.md](DEPLOY.md)** is the full step-by-step guide for **Supabase** (PostgreSQL) and **Vercel** (the app):
+database logins, `npm run db:setup`, environment variables, the custom domain, the health check at
+`/api/health`, backups and the restore drill, and a launch checklist. In short: migrations run as the owner
+from your own computer, the app gets only the **`sms_app`** connection string, and `db:reset` and the demo
+seed are never run against production.
 
 ## Project layout
 
 ```
 db/roles.sql                 one-time database login setup
 db/migrations/*.sql          tables, Row-Level Security, triggers and functions (source of truth)
-scripts/                     migrate, seed (demo data), reset (development only)
+scripts/                     migrate, seed (demo data), reset (development only), setup,
+                             backup and restore drill
 src/lib/db/                  connection, per-request context, Drizzle table definitions
 src/lib/auth/                passwords and sessions
 src/lib/permissions.ts       roles and permissions
@@ -290,4 +307,4 @@ tests/                       database security tests
 | **6 (done)** | Staff payroll, payslips (PDF), expenses, receipts, income and expenditure |
 | **7 (done)** | Promotion rules, promotion decisions, graduation, moving to a new session, arrears on bills |
 | **8 (done)** | Reports (academic, financial, administrative) with CSV and PDF downloads, role dashboards |
-| 9 | Security review and launch preparation |
+| **9 (done)** | Security review, sign-in throttling, indexes, paging, health check, backups and restore drill, production setup, in-app Help, deployment guide |

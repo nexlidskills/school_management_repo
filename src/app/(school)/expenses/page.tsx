@@ -8,6 +8,8 @@ import { METHOD_LABELS, nairaWhole } from "@/lib/money";
 import { Empty, PageHeader, Section, Stat, StatRow, formatDate } from "@/components/ui";
 import { Money } from "../fees/ui";
 import { ExpenseChip, ExpenseTabs, expensesUser, lagosToday } from "./ui";
+import { pageFrom, pageInfo } from "@/lib/paging";
+import { Pager } from "@/components/pager";
 
 export const metadata: Metadata = { title: "Expenses" };
 
@@ -16,6 +18,7 @@ const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
   const me = await expensesUser();
   const sp = await searchParams;
+  const page = pageFrom(sp.page);
   const data = await withContext(contextOf(me), async (tx) => {
     const terms = await periods(tx);
     const from = isDay(sp.from) ? sp.from : terms[0]?.from ?? `${lagosToday().slice(0, 4)}-01-01`;
@@ -23,12 +26,13 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
     const category = parseId(sp.category);
     const state = typeof sp.state === "string" ? sp.state : null;
     const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : null;
-    return { from, to, category, state, q, cats: await categories(tx), list: await listExpenses(tx, { from, to, category, state, q }) };
+    return { from, to, category, state, q, cats: await categories(tx), list: await listExpenses(tx, { from, to, category, state, q }, page) };
   });
-  const valid = data.list.filter((e) => e.status === "valid");
-  const total = valid.reduce((n, e) => n + Number(e.amount_kobo), 0);
-  const unpaid = valid.filter((e) => e.payment_status === "unpaid").reduce((n, e) => n + Number(e.amount_kobo), 0);
-  const salaries = valid.filter((e) => e.source === "payroll").reduce((n, e) => n + Number(e.amount_kobo), 0);
+  const info = pageInfo(data.list, page);
+  const head = data.list[0];
+  const total = Number(head?.valid_sum ?? 0);
+  const unpaid = Number(head?.unpaid_sum ?? 0);
+  const salaries = Number(head?.salary_sum ?? 0);
 
   return (
     <>
@@ -54,7 +58,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         <Stat value={nairaWhole(total)} label="Spent in this period" />
         <Stat value={nairaWhole(salaries)} label="of which salaries" />
         <Stat value={nairaWhole(unpaid)} label="Not yet paid" />
-        <Stat value={valid.length} label="Expenses" />
+        <Stat value={Number(head?.valid_n ?? 0)} label="Expenses" />
       </StatRow>
 
       <Section title={`${formatDate(data.from)} to ${formatDate(data.to)}`}>
@@ -75,6 +79,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                 ))}
               </tbody>
             </table>
+            <Pager info={info} path="/expenses" params={sp} />
           </div>
         ) : <Empty>No expenses in this period. <Link href="/expenses/new" className="text-teal underline">Record one</Link>.</Empty>}
       </Section>

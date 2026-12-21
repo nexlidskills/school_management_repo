@@ -11,12 +11,15 @@ import { formatPhone } from "@/lib/identifiers";
 import { LEVEL_LABELS, STUDENT_STATUS_LABELS, ageOn, studentName, todayLagos, type Level } from "@/lib/school";
 import { Chip, Empty, PageHeader, Stat, StatRow } from "@/components/ui";
 import { Avatar } from "@/components/avatar";
+import { pageFrom, pageInfo, pageSql } from "@/lib/paging";
+import { Pager } from "@/components/pager";
 
 export const metadata: Metadata = { title: "Students" };
 
 type Row = {
   id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
   status: string; arm: string | null; level: Level | null; guardian: string | null; guardian_phone: string | null; has_photo: boolean;
+  total_rows: number;
 };
 
 const STATUS_CHIP: Record<string, string> = { active: "active", transferred: "off", withdrawn: "removed", graduated: "add-on" };
@@ -28,6 +31,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const arm = String(parseId(sp.arm) ?? "");
   const status = typeof sp.status === "string" && (sp.status in STUDENT_STATUS_LABELS || sp.status === "all") ? sp.status : "active";
+  const page = pageFrom(sp.page);
   const canManage = roleCan(me.membership.role, "students.manage");
 
   const data = await withContext(contextOf(me), async (tx) => {
@@ -38,7 +42,8 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
       select s.id, s.admission_no, s.first_name, s.middle_name, s.last_name, s.gender, s.date_of_birth, s.status,
              c.name || ' ' || a.name as arm, c.level,
              g.full_name as guardian, g.phone as guardian_phone,
-             exists (select 1 from student_photos p where p.student_id = s.id) as has_photo
+             exists (select 1 from student_photos p where p.student_id = s.id) as has_photo,
+             count(*) over ()::int as total_rows
       from students s
       left join enrollments e on e.student_id = s.id and e.status = 'active'
       left join class_arms a on a.id = e.class_arm_id
@@ -48,8 +53,8 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
       where (${status} = 'all' or s.status = ${status})
         and (${arm} = '' or e.class_arm_id::text = ${arm})
         and (${q} = '' or s.first_name || ' ' || s.middle_name || ' ' || s.last_name ilike ${like} or s.admission_no ilike ${like})
-      order by c.sort_order nulls last, a.name, s.last_name, s.first_name
-      limit 500`);
+      order by c.sort_order nulls last, a.name, s.last_name, s.first_name, s.id
+      ${pageSql(page)}`);
     const counts = await rows<{ level: Level | null; n: number }>(tx, sql`
       select c.level, count(*)::int n from students s
       left join enrollments e on e.student_id = s.id and e.status = 'active'
@@ -125,7 +130,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
               ))}
             </tbody>
           </table>
-          {data.list.length === 500 ? <p className="mt-2 text-sm text-muted">Showing the first 500. Narrow the search to see more.</p> : null}
+          <Pager info={pageInfo(data.list, page)} path="/students" params={sp} />
         </div>
       )}
     </>

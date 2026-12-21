@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { one, rows, type Tx } from "@/lib/db";
+import { PAGE_SIZE, pageSql } from "@/lib/paging";
 
 // Bursars and administrators only (Row-Level Security).
 
@@ -16,17 +17,26 @@ const COLS = sql`e.id, e.expense_no, e.category_id, c.name as category, e.spent_
   e.voided_at, e.recorded_by_name, e.created_at,
   (select count(*)::int from expense_receipts r where r.expense_id = e.id) as receipts`;
 
-export async function listExpenses(tx: Tx, f: { from: string; to: string; category?: number | null; state?: string | null; q?: string | null }) {
+export type PagedExpense = ExpenseRow & { total_rows: number; valid_n: number; valid_sum: number; unpaid_sum: number; salary_sum: number };
+
+/** Expenses matching the filters, one page at a time, with totals over every matching expense. */
+export async function listExpenses(tx: Tx, f: { from: string; to: string; category?: number | null; state?: string | null; q?: string | null }, page = 1, size = PAGE_SIZE) {
   const like = f.q ? `%${f.q.replace(/[%_\\]/g, (m) => "\\" + m)}%` : null;
-  return rows<ExpenseRow>(tx, sql`
-    select ${COLS} from expenses e join expense_categories c on c.id = e.category_id
+  return rows<PagedExpense>(tx, sql`
+    select ${COLS}, count(*) over ()::int as total_rows,
+      count(*) filter (where e.status = 'valid') over ()::int as valid_n,
+      coalesce(sum(e.amount_kobo) filter (where e.status = 'valid') over (), 0)::bigint as valid_sum,
+      coalesce(sum(e.amount_kobo) filter (where e.status = 'valid' and e.payment_status = 'unpaid') over (), 0)::bigint as unpaid_sum,
+      coalesce(sum(e.amount_kobo) filter (where e.status = 'valid' and e.source = 'payroll') over (), 0)::bigint as salary_sum
+    from expenses e join expense_categories c on c.id = e.category_id
     where e.spent_on between ${f.from}::date and ${f.to}::date
       ${f.category ? sql`and e.category_id = ${f.category}` : sql``}
       ${f.state === "unpaid" ? sql`and e.payment_status = 'unpaid' and e.status = 'valid'` : sql``}
       ${f.state === "voided" ? sql`and e.status = 'voided'` : sql``}
       ${f.state === "valid" ? sql`and e.status = 'valid'` : sql``}
       ${like ? sql`and (e.description ilike ${like} or e.payee ilike ${like} or e.expense_no ilike ${like} or e.reference ilike ${like})` : sql``}
-    order by e.spent_on desc, e.id desc`);
+    order by e.spent_on desc, e.id desc
+    ${pageSql(page, size)}`);
 }
 
 export async function expenseById(tx: Tx, id: number) {

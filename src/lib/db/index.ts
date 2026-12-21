@@ -16,7 +16,13 @@ const globalForDb = globalThis as unknown as { __termlyPool?: Pool };
 
 export const pool: Pool =
   globalForDb.__termlyPool ??
-  new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX ?? 10) });
+  new Pool({
+    connectionString: process.env.DATABASE_URL,
+    max: Number(process.env.DB_POOL_MAX ?? 10),
+    // Hosted databases (Supabase): DATABASE_CA_CERT holds the provider's CA certificate (PEM),
+    // so the connection is encrypted and the server's identity is checked.
+    ...(process.env.DATABASE_CA_CERT ? { ssl: { ca: process.env.DATABASE_CA_CERT.replace(/\\n/g, "\n"), rejectUnauthorized: true } } : {}),
+  });
 if (process.env.NODE_ENV !== "production") globalForDb.__termlyPool = pool;
 
 export const db = drizzle(pool, { schema });
@@ -31,7 +37,27 @@ export type DbContext = { userId: number | null; schoolId: number | null };
  * in it (see app.current_school_id()). Every query in `fn` is therefore
  * limited to that school's rows by Row-Level Security.
  */
+let roleChecked: Promise<void> | null = null;
+
+/**
+ * Once per server process: refuse to run if DATABASE_URL points at a role that
+ * Row-Level Security does not bind (a superuser, a BYPASSRLS role or the owner
+ * of the tables). That would silently remove the wall between schools.
+ */
+export function assertAppRole(): Promise<void> {
+  roleChecked ??= pool.query<{ role: string; unsafe: boolean }>(`
+    select current_user as role,
+           r.rolsuper or r.rolbypassrls or exists (select 1 from pg_tables where schemaname = 'public' and tableowner = current_user) as unsafe
+    from pg_roles r where r.rolname = current_user`).then(({ rows }) => {
+    if (!rows[0] || rows[0].unsafe) {
+      throw new Error(`DATABASE_URL connects as "${rows[0]?.role}", which bypasses Row-Level Security. Use the sms_app role.`);
+    }
+  }).catch((e) => { roleChecked = null; throw e; });
+  return roleChecked;
+}
+
 export async function withContext<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  await assertAppRole();
   return db.transaction(async (tx) => {
     await tx.execute(
       sql`select set_config('app.user_id', ${ctx.userId == null ? "" : String(ctx.userId)}, true), set_config('app.school_id', ${ctx.schoolId == null ? "" : String(ctx.schoolId)}, true)`,

@@ -16,32 +16,15 @@ import { seedFinance } from "./seed-finance";
 import { seedMessaging } from "./seed-messaging";
 import { seedPayroll } from "./seed-payroll";
 import { seedPromotion } from "./seed-promotion";
+import { ensureReferenceData } from "./reference-data";
+import { seedActivity } from "./seed-activity";
 
 export const DEMO_PASSWORD = "Termly2026!";
-
-const FEATURES: [string, string, string][] = [
-  ["academics", "Academics and students", "Sessions, terms, classes, subjects, admissions and student records"],
-  ["attendance", "Attendance", "Daily class registers and staff attendance"],
-  ["results", "Results and report cards", "CA and exam scores, approvals and report cards"],
-  ["parent_portal", "Parent portal", "Parents see their children's results, attendance and fees"],
-  ["finance", "Fees and payments", "Fee setup, invoices, payments, receipts and statements"],
-  ["expenses", "Expenses", "Expense records and income and expenditure summaries"],
-  ["reports", "Reports", "Academic, financial and administrative reports"],
-  ["messaging", "Announcements", "Announcements and notifications to parents and staff"],
-  ["hr_payroll", "Staff and payroll", "Staff records, salaries and payroll"],
-];
-
-const PLANS: [string, string, string, string[]][] = [
-  ["starter", "Starter", "Academics, attendance, results and the parent portal",
-    ["academics", "attendance", "results", "parent_portal"]],
-  ["standard", "Standard", "Starter plus fees, expenses, reports and announcements",
-    ["academics", "attendance", "results", "parent_portal", "finance", "expenses", "reports", "messaging"]],
-  ["premium", "Premium", "Everything, including staff and payroll", FEATURES.map((f) => f[0])],
-];
 
 type SeedUser = { name: string; email?: string; phone?: string; role: string; title?: string };
 
 export async function seed(connectionString: string, log = console.log) {
+  if (process.env.NODE_ENV === "production") throw new Error("Refusing to load demo data with NODE_ENV=production");
   const c = new Client({ connectionString });
   await c.connect();
   try {
@@ -53,14 +36,7 @@ export async function seed(connectionString: string, log = console.log) {
     await c.query("begin");
     const pw = await hash(DEMO_PASSWORD, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
 
-    for (const [i, [key, name, desc]] of FEATURES.entries())
-      await c.query("insert into features(key,name,description,sort_order) values ($1,$2,$3,$4)", [key, name, desc, i]);
-    for (const [i, [key, name, desc, feats]] of PLANS.entries()) {
-      await c.query("insert into plans(key,name,description,sort_order) values ($1,$2,$3,$4)", [key, name, desc, i]);
-      await c.query(
-        `insert into plan_features(plan_id, feature_id)
-         select p.id, f.id from plans p, features f where p.key = $1 and f.key = any($2::text[])`, [key, feats]);
-    }
+    await ensureReferenceData(c);
 
     const userIds = new Map<string, number>();
     async function user(u: { name: string; email?: string; phone?: string; platform?: boolean }) {
@@ -149,6 +125,7 @@ export async function seed(connectionString: string, log = console.log) {
     await seedMessaging(c, gms, userIds);
     await seedPayroll(c, gms, userIds);
     await seedPromotion(c, { GMS: gms, CVA: cva }, userIds);
+    await seedActivity(c);
 
     await c.query("commit");
     log("Demo data created. Password for every demo account: " + DEMO_PASSWORD);

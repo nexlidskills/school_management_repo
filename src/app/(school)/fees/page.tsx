@@ -23,7 +23,7 @@ export default async function FeesPage({ searchParams }: PageProps<"/fees">) {
     const totals = await termTotals(tx, term.id);
     const byClass = await classTotals(tx, term.id);
     const methods = await collections(tx, term.starts_on, term.ends_on);
-    const recent = await listPayments(tx, { from: "2000-01-01", to: "2999-12-31" });
+    const recent = await listPayments(tx, { from: "2000-01-01", to: "2999-12-31" }, 1, 8);
     const pendingAdj = await adjustments(tx, { status: "pending" });
     const pendingRev = await reversals(tx, { pendingOnly: true });
     return { terms, term, totals, byClass, methods, recent: recent.slice(0, 8), pendingAdj, pendingRev };

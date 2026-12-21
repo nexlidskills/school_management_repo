@@ -5,6 +5,8 @@ import { withContext } from "@/lib/db";
 import { listPayments, reversals } from "@/lib/finance";
 import { METHOD_LABELS } from "@/lib/money";
 import { todayLagos } from "@/lib/school";
+import { pageFrom, pageInfo } from "@/lib/paging";
+import { Pager } from "@/components/pager";
 import { Empty, PageHeader, Section, formatDate, formatDateTime } from "@/components/ui";
 import { FeesTabs, Money, PaymentChip, feesUser } from "../ui";
 
@@ -21,12 +23,14 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/fees/pa
   const method = typeof sp.method === "string" && sp.method in METHOD_LABELS ? sp.method : null;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
 
+  const page = pageFrom(sp.page);
   const { list, revs } = await withContext(contextOf(me), async (tx) => ({
-    list: await listPayments(tx, { from, to, method, q }),
+    list: await listPayments(tx, { from, to, method, q }, page),
     revs: await reversals(tx, {}),
   }));
-  const valid = list.filter((p) => p.status === "valid");
-  const sum = valid.reduce((s, p) => s + Number(p.amount_kobo), 0);
+  const info = pageInfo(list, page);
+  const validN = Number(list[0]?.valid_n ?? 0);
+  const sum = Number(list[0]?.valid_sum ?? 0);
   const pendingRevs = revs.filter((r) => r.status === "pending");
 
   return (
@@ -51,7 +55,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/fees/pa
 
       {list.length ? (
         <>
-          <p className="mb-2 text-sm text-muted">{valid.length} valid payment{valid.length === 1 ? "" : "s"} totalling <Money k={sum} strong />{list.length > valid.length ? `, plus ${list.length - valid.length} reversed` : ""}.</p>
+          <p className="mb-2 text-sm text-muted">{validN} valid payment{validN === 1 ? "" : "s"} totalling <Money k={sum} strong />{info.total > validN ? `, plus ${info.total - validN} reversed` : ""}.</p>
           <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>Receipt</th><th>Received</th><th>Account</th><th>Paid by</th><th>Method</th><th className="text-right">Amount</th><th className="text-right">Credit left</th><th></th></tr></thead>
@@ -71,8 +75,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/fees/pa
               </tbody>
             </table>
           </div>
+          <Pager info={info} path="/fees/payments" params={sp} />
         </>
-      ) : <Empty>No payments in this period.</Empty>}
+      ) : <Empty>{page > 1 ? <>Nothing on this page. <Link href="/fees/payments" className="underline">Back to the first page</Link></> : "No payments in this period."}</Empty>}
 
       <Section title={`Reversals${pendingRevs.length ? ` (${pendingRevs.length} waiting)` : ""}`}>
         <div id="reversals" />

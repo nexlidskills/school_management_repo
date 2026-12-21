@@ -13,5 +13,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico).*)"],
+  // The health check is public (it reveals no data) so uptime monitors can reach it.
+  matcher: ["/((?!login|api/health|_next/static|_next/image|favicon.ico).*)"],
 };

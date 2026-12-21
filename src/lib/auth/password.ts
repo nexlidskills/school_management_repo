@@ -16,6 +16,16 @@ export async function verifyPassword(stored: string, plain: string): Promise<boo
   }
 }
 
+let dummy: Promise<string> | null = null;
+/**
+ * Spends the same time as checking a real password. Used when no account
+ * matches, so the response time does not reveal which emails or phones exist.
+ */
+export async function burnPasswordCheck(plain: string): Promise<void> {
+  dummy ??= hash("not-a-real-password-" + randomInt(1e9), OPTS);
+  await verifyPassword(await dummy, plain);
+}
+
 /** Returns a problem description, or null when the password is acceptable. */
 export function passwordProblem(pw: string): string | null {
   if (pw.length < 8) return "Use at least 8 characters.";

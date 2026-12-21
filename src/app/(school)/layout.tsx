@@ -25,6 +25,7 @@ export default async function SchoolLayout({ children }: LayoutProps<"/">) {
   if (roleCan(role, "users.manage")) nav.push({ href: "/settings/users", label: "Users and roles" });
   if (roleCan(role, "school.edit")) nav.push({ href: "/settings/school", label: "School settings" });
   if (roleCan(role, "audit.view")) nav.push({ href: "/activity", label: "Activity log" });
+  nav.push({ href: "/help", label: "Help" });
 
   return (
     <Shell
