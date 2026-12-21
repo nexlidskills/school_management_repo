@@ -44,6 +44,7 @@ export type Permission =
   | "announcements.class"
   | "reports.academic"
   | "reports.financial"
+  | "reports.admin"
   | "children.view";
 
 const ALL_SCHOOL: Permission[] = [
@@ -52,7 +53,7 @@ const ALL_SCHOOL: Permission[] = [
   "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage", "finance.approve",
   "payments.reverse.request", "payments.reverse.approve", "expenses.manage", "expenses.void",
   "payroll.manage", "payroll.approve", "payslips.own", "staff.manage", "announcements.view", "announcements.publish",
-  "reports.academic", "reports.financial",
+  "reports.academic", "reports.financial", "reports.admin",
 ];
 
 export const ROLE_PERMISSIONS: Record<SchoolRole, Permission[]> = {

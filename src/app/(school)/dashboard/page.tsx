@@ -5,8 +5,8 @@ import { rows } from "@/lib/db";
 import { currentTerm } from "@/lib/academics-data";
 import { activeTerm, attendancePercent, flagPercent, latestSchoolDay, myArms, studentSummaries } from "@/lib/attendance";
 import { Percent } from "../attendance/tabs";
-import { BATCH_STATUS } from "@/lib/results";
-import { naira } from "@/lib/money";
+import { BATCH_STATUS, ordinal } from "@/lib/results";
+import { METHOD_LABELS, naira } from "@/lib/money";
 import { inbox } from "@/lib/messaging";
 import { monthLabel } from "@/lib/payroll";
 import { waitingDecisions } from "@/lib/promotion";
@@ -44,6 +44,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       left join enrollments e on e.student_id = s.id and e.status = 'active'
       left join class_arms a on a.id = e.class_arm_id left join classes c on c.id = a.class_id
       where s.status = 'active' group by c.level`) : [];
+    const intake = academics && role === "school_admin" && term ? (await rows<{ classes: number; admitted: number }>(tx, sql`
+      select (select count(distinct e.class_arm_id)::int from enrollments e where e.session_id = ${term.session_id} and e.status = 'active') as classes,
+             (select count(*)::int from students where admitted_on between ${term.starts_on}::date and app.lagos_today()) as admitted`))[0] : null;
     const staffCount = academics && role === "school_admin"
       ? (await rows<{ n: number }>(tx, sql`select count(*)::int n from staff where status <> 'exited'`))[0].n : 0;
     // Teachers: the arms they teach this session (Row-Level Security limits the students counted).
@@ -82,16 +85,19 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     })() : null;
     // Results: report cards for parents; the approval queue for the principal; work waiting for teachers.
     const results = enabled.has("results") && role !== "bursar";
-    const cards = results && role === "parent" ? await rows<{ id: number; student_id: number; term: string; label: string }>(tx, sql`
-      select rc.id, rc.student_id, t.name || ', ' || s.name as term, v.snapshot -> 'class' ->> 'name' as label
+    const cards = results && role === "parent" ? await rows<{ id: number; student_id: number; term: string; label: string; average: string | null; position: string | null; class_size: string | null }>(tx, sql`
+      select rc.id, rc.student_id, t.name || ', ' || s.name as term, v.snapshot -> 'class' ->> 'name' as label,
+             v.snapshot -> 'summary' ->> 'average' as average, v.snapshot -> 'summary' ->> 'position' as position,
+             v.snapshot -> 'summary' ->> 'class_size' as class_size
       from report_cards rc join terms t on t.id = rc.term_id join academic_sessions s on s.id = t.session_id
       join report_card_versions v on v.report_card_id = rc.id and v.version = rc.latest_version
       order by t.starts_on desc`) : [];
     const resultQueue = results && role !== "parent" ? await rows<{ status: string; n: number }>(tx, sql`
       select b.status, count(*)::int as n from class_result_batches b join terms t on t.id = b.term_id
       where t.status = 'active' group by b.status`) : [];
-    const sheetQueue = results && role === "teacher" ? (await rows<{ to_review: number; returned: number }>(tx, sql`
-      select count(*) filter (where sh.status = 'submitted' and app.is_class_teacher_for(sh.class_arm_id, sh.term_id))::int as to_review,
+    const sheetQueue = results && role === "teacher" ? (await rows<{ to_review: number; returned: number; to_submit: number }>(tx, sql`
+      select count(*) filter (where sh.status = 'draft' and app.is_subject_teacher_for(sh.class_arm_id, sh.term_id, sh.subject_id))::int as to_submit,
+             count(*) filter (where sh.status = 'submitted' and app.is_class_teacher_for(sh.class_arm_id, sh.term_id))::int as to_review,
              count(*) filter (where sh.status = 'returned' and app.is_subject_teacher_for(sh.class_arm_id, sh.term_id, sh.subject_id))::int as returned
       from score_sheets sh join terms t on t.id = sh.term_id where t.status = 'active'`))[0] : null;
     // Fees: the current term's totals for finance staff; each child's balance for parents.
@@ -107,6 +113,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       select student_id, sum(total_kobo)::bigint as billed, sum(paid_kobo)::bigint as paid,
              (array_agg(id order by issued_on desc, id desc))[1] as latest
       from invoices where status = 'issued' group by student_id`) : [];
+    // Recent money in and out for finance staff.
+    const payments = enabled.has("finance") && (role === "school_admin" || role === "bursar") ? await rows<{ id: number; receipt_no: string; student: string; amount_kobo: number; received_on: string; method: string }>(tx, sql`
+      select p.id, p.receipt_no, s.first_name || ' ' || s.last_name as student, p.amount_kobo, p.received_on, p.method
+      from payments p join students s on s.id = p.student_id where p.status = 'valid' order by p.received_on desc, p.id desc limit 5`) : [];
+    const expensesRecent = enabled.has("expenses") && (role === "school_admin" || role === "bursar") ? await rows<{ id: number; expense_no: string; description: string; amount_kobo: number; spent_on: string; payment_status: string }>(tx, sql`
+      select id, expense_no, description, amount_kobo, spent_on, payment_status from expenses where status = 'valid'
+      order by spent_on desc, id desc limit 5`) : [];
     // Announcements: the latest unread ones addressed to this person.
     const notices = enabled.has("messaging") && roleCan(role, "announcements.view") ? await inbox(tx, { unreadOnly: true, limit: 3 }) : [];
     // Payroll and spending for the bursar and administrators; the latest own payslip for staff.
@@ -122,7 +135,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       select id, period::text, net_kobo from payslips where id = any (app.my_payslip_ids()) order by period desc limit 1`))[0] ?? null : null;
     // End of session: the promotion list, for administrators in the third term.
     const promo = enabled.has("academics") && role === "school_admin" ? await waitingDecisions(tx) : null;
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo };
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo, intake, payments, expensesRecent };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -168,6 +181,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             const n = data.levels.find((x) => x.level === l)?.n;
             return n ? <Stat key={l} value={n} label={LEVEL_LABELS[l]} /> : null;
           })}
+          {data.intake ? <Stat value={data.intake.classes} label="Classes in session" /> : null}
+          {data.intake ? <Stat value={data.intake.admitted} label="New admissions" note="this term" /> : null}
           <Stat value={data.staffCount} label="Staff" />
           <Stat value={count("teacher")} label="Teacher sign-ins" />
           <Stat value={count("parent")} label="Parent sign-ins" />
@@ -208,6 +223,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                 f.pending_rev ? `${f.pending_rev} payment reversal${f.pending_rev === 1 ? "" : "s"}` : null,
               ].filter(Boolean).join(" and ")}. <Link href={f.pending_adj ? "/fees/discounts" : "/fees/payments#reversals"} className="underline">Review</Link></Notice>
             ) : null}
+            {role === "bursar" && (f.pending_adj || f.pending_rev) ? (
+              <Notice>Waiting for the principal: {[
+                f.pending_adj ? `${f.pending_adj} discount request${f.pending_adj === 1 ? "" : "s"}` : null,
+                f.pending_rev ? `${f.pending_rev} payment reversal${f.pending_rev === 1 ? "" : "s"}` : null,
+              ].filter(Boolean).join(" and ")}.</Notice>
+            ) : null}
             {f.bills ? (
               <p className="text-sm">
                 <b>{naira(f.paid)}</b> paid of <b>{naira(f.billed)}</b> billed{rate != null ? ` (${rate}%)` : ""} · <b>{naira(Number(f.billed) - Number(f.paid))}</b> outstanding on {f.owing} bill{f.owing === 1 ? "" : "s"} · {naira(f.today)} received today
@@ -216,6 +237,35 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           </Section>
         );
       })() : null}
+
+      {data.payments.length || data.expensesRecent.length ? (
+        <div className="grid gap-x-8 lg:grid-cols-2">
+          {data.payments.length ? (
+            <Section title="Recent payments" aside={<Link href="/fees/payments" className="text-sm text-teal underline">All payments</Link>}>
+              <ul>
+                {data.payments.map((p) => (
+                  <li key={p.id} className="flex justify-between gap-3 border-b border-rule py-2 text-sm">
+                    <span><Link href={`/fees/payments/${p.id}`} className="font-semibold underline">{p.receipt_no}</Link> · {p.student}<br /><span className="text-muted">{formatDate(p.received_on)} · {METHOD_LABELS[p.method] ?? p.method}</span></span>
+                    <b className="tabular-nums whitespace-nowrap">{naira(p.amount_kobo)}</b>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+          {data.expensesRecent.length ? (
+            <Section title="Recent expenses" aside={<Link href="/expenses" className="text-sm text-teal underline">All expenses</Link>}>
+              <ul>
+                {data.expensesRecent.map((e) => (
+                  <li key={e.id} className="flex justify-between gap-3 border-b border-rule py-2 text-sm">
+                    <span><Link href={`/expenses/${e.id}`} className="font-semibold underline">{e.expense_no}</Link> · {e.description}<br /><span className="text-muted">{formatDate(e.spent_on)}{e.payment_status === "unpaid" ? " · not yet paid" : ""}</span></span>
+                    <b className="tabular-nums whitespace-nowrap">{naira(e.amount_kobo)}</b>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+        </div>
+      ) : null}
 
       {data.promo ? (
         <Notice tone={data.promo.total && !data.promo.waiting ? "ok" : "warn"}>
@@ -270,11 +320,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </Section>
       ) : null}
 
-      {role !== "parent" && enabled.has("results") && (data.resultQueue.length || data.sheetQueue?.to_review || data.sheetQueue?.returned) ? (
+      {role !== "parent" && enabled.has("results") && (data.resultQueue.length || data.sheetQueue?.to_review || data.sheetQueue?.returned || data.sheetQueue?.to_submit) ? (
         <Section title="Results this term" aside={<Link href="/results" className="text-sm text-teal underline">Open results</Link>}>
           {role === "school_admin" && data.resultQueue.some((q) => q.status === "submitted") ? (
             <Notice tone="warn">{data.resultQueue.find((q) => q.status === "submitted")!.n} class(es) waiting for your approval. <Link href="/results/approvals" className="underline">Review</Link></Notice>
           ) : null}
+          {data.sheetQueue?.to_submit ? <Notice tone="warn">{data.sheetQueue.to_submit} of your subject score sheet(s) still to fill in and submit. <Link href="/results" className="underline">Enter scores</Link></Notice> : null}
           {data.sheetQueue?.to_review ? <Notice tone="warn">{data.sheetQueue.to_review} subject score sheet(s) waiting for your review as class teacher.</Notice> : null}
           {data.sheetQueue?.returned ? <Notice tone="error">{data.sheetQueue.returned} of your score sheet(s) were returned for correction.</Notice> : null}
           {data.resultQueue.length ? (
@@ -319,7 +370,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                   {data.cards.filter((r) => r.student_id === c.id).length ? (
                     <p className="mt-1 flex flex-wrap gap-x-3 text-sm">Report cards:
                       {data.cards.filter((r) => r.student_id === c.id).map((r) => (
-                        <Link key={r.id} href={`/results/report/${r.id}`} className="text-teal underline">{r.term} ({r.label})</Link>
+                        <Link key={r.id} href={`/results/report/${r.id}`} className="text-teal underline">{r.term} ({r.label}{r.average ? `, average ${Number(r.average).toFixed(1)}` : ""}{r.position && r.class_size ? `, ${ordinal(Number(r.position))} of ${r.class_size}` : ""})</Link>
                       ))}
                     </p>
                   ) : null}

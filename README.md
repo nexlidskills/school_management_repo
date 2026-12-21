@@ -4,7 +4,7 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 to 7 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 8 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
@@ -19,7 +19,9 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > a bank transfer list) and expenses (categories, numbered expenses, receipts, voiding, income and expenditure).
 > Phase 7 adds end-of-session promotion: rules per level, suggestions from the published results, the
 > principal's decision for every student (promote, repeat or graduate), and the move to the new session in one
-> step, with unpaid fees shown as arrears on new bills. The rest arrives in the phases listed under
+> step, with unpaid fees shown as arrears on new bills. Phase 8 adds **Reports**: 19 academic, financial and
+> administrative reports with filters (session, term, class, date range, student), on screen or downloaded as CSV
+> or PDF, and fuller dashboards for each role. The rest arrives in the phases listed under
 > [Roadmap](#roadmap).
 
 ## Demo accounts
@@ -79,6 +81,12 @@ Promotion: **Promotion** shows Greenfield's 2025/2026 record, applied when the s
 so the system suggested he repeat Primary 4; the principal promoted him on trial, with a note. The 2026/2027 list opens
 in the third term (from 26 April 2027). To try the whole flow, make the third term current in **Classes and subjects**,
 create the 2027/2028 session there, then prepare the list, decide each student and move to 2027/2028.
+
+Reports: **Reports** lists what each person may run. The principal sees academic, financial and administrative
+reports; the bursar only financial ones; a teacher only academic ones, limited to their own classes. Try **Termly
+results (broadsheet)** for Third term, 2025/2026 and Primary 3 A, **Outstanding fees (debtors)** for All terms, or
+**Withdrawn and transferred students**, then download it as CSV or PDF. Each download appears in the activity log.
+Crestview's plan has no Reports.
 
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
@@ -220,14 +228,22 @@ Other commands:
       opens the new ones, marks graduates, copies class subjects (and teachers, if asked) and makes the new
       first term current, all in one transaction. It happens once, and its decisions can never be changed;
     - a term of a later session cannot be made current while students are still in an earlier session's classes.
-16. **Sign-in.**
+16. **Reports** (`src/lib/reports`):
+    - the page and the CSV and PDF downloads check the role (academic reports: administrators and teachers;
+      financial: administrators and bursars; administrative: administrators only) and the plan (Reports, plus the
+      report's own features) on the server; anyone else gets a refusal or a 404;
+    - every report query runs as the signed-in person under Row-Level Security, so a teacher's reports hold only
+      their own students, a bursar can never read results, and another school's records never appear;
+    - results reports use only published report cards; CSV cells that start with = + - @ are defused; every
+      download is written to the activity log.
+17. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts`, `tests/payroll.test.ts` and `tests/promotion.test.ts` (134 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts`, `tests/payroll.test.ts`, `tests/promotion.test.ts` and `tests/reports.test.ts` (142 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
@@ -273,5 +289,5 @@ tests/                       database security tests
 | **5 (done)** | Parent portal and announcements (in-app; email, SMS and WhatsApp providers to connect later) |
 | **6 (done)** | Staff payroll, payslips (PDF), expenses, receipts, income and expenditure |
 | **7 (done)** | Promotion rules, promotion decisions, graduation, moving to a new session, arrears on bills |
-| 8 | Reports and dashboards |
+| **8 (done)** | Reports (academic, financial, administrative) with CSV and PDF downloads, role dashboards |
 | 9 | Security review and launch preparation |

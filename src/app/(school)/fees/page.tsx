@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { contextOf } from "@/lib/auth/session";
+import { contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
 import { roleCan } from "@/lib/permissions";
 import { adjustments, chosenFinanceTerm, classTotals, collections, listPayments, reversals, termTotals } from "@/lib/finance";
@@ -15,6 +15,7 @@ export default async function FeesPage({ searchParams }: PageProps<"/fees">) {
   const me = await feesUser();
   const sp = await searchParams;
   const canApprove = roleCan(me.membership.role, "finance.approve");
+  const reports = (await getSchoolFeatures(me.membership.schoolId)).has("reports") && roleCan(me.membership.role, "reports.financial");
 
   const data = await withContext(contextOf(me), async (tx) => {
     const { terms, term } = await chosenFinanceTerm(tx, sp.term);
@@ -66,6 +67,15 @@ export default async function FeesPage({ searchParams }: PageProps<"/fees">) {
         <Stat value={<Link className="underline" href={`/fees/invoices?term=${term.id}&state=part`}>{totals.part}</Link>} label="Part paid" />
         <Stat value={<Link className="underline" href={`/fees/invoices?term=${term.id}&state=unpaid`}>{totals.unpaid}</Link>} label="Nothing paid" />
       </StatRow>
+
+      {reports ? (
+        <p className="mb-6 text-sm text-muted">More in Reports:{" "}
+          <Link className="text-teal underline" href={`/reports/fees-collected?term=${term.id}`}>collection by class</Link> ·{" "}
+          <Link className="text-teal underline" href={`/reports/outstanding?term=${term.id}`}>debtors</Link> ·{" "}
+          <Link className="text-teal underline" href={`/reports/payment-history?term=${term.id}`}>payments by date range</Link> ·{" "}
+          <Link className="text-teal underline" href={`/reports/fees-billed?term=${term.id}`}>fees billed</Link>
+        </p>
+      ) : null}
 
       <Section title="By class">
         {byClass.length ? (

@@ -38,7 +38,7 @@ export const MODULES: ModuleDef[] = [
   { slug: "payroll", label: "Payroll", feature: "hr_payroll", permission: "payroll.manage", phase: 6, href: "/payroll", blurb: "Salary structures, staff pay, monthly payroll, payslips and salary payments." },
   { slug: "expenses", label: "Expenses", feature: "expenses", permission: "expenses.manage", phase: 6, href: "/expenses", blurb: "School expenses with receipts, and income and expenditure." },
   { slug: "payslips", label: "My payslips", feature: "hr_payroll", permission: "payslips.own", phase: 6, href: "/payslips", blurb: "Your own payslips, once the school approves the payroll." },
-  { slug: "reports", label: "Reports", feature: "reports", permission: "reports.academic", altPermission: "reports.financial", phase: 8, blurb: "Academic, financial and administrative reports with filters and export." },
+  { slug: "reports", label: "Reports", feature: "reports", permission: "reports.academic", altPermission: "reports.financial", phase: 8, href: "/reports", blurb: "Academic, financial and administrative reports with filters and export." },
 ];
 
 export function canUseModule(m: ModuleDef, can: (p: Permission) => boolean) {
