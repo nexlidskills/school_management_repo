@@ -18,7 +18,7 @@ export default async function NewStudentPage() {
   const data = await withContext(contextOf(me), async (tx) => {
     const session = await currentSession(tx);
     const arms = await loadArms(tx, session?.id);
-    const guardians = await rows<{ id: string; full_name: string; phone: string | null; children: string | null }>(tx, sql`
+    const guardians = await rows<{ id: number; full_name: string; phone: string | null; children: string | null }>(tx, sql`
       select g.id, g.full_name, g.phone,
              string_agg(s.first_name || ' ' || s.last_name, ', ' order by s.first_name) as children
       from guardians g left join student_guardians sg on sg.guardian_id = g.id left join students s on s.id = sg.student_id

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
-import { z } from "zod";
 import { requirePlatformAdmin } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
+import { parseId } from "@/lib/ids";
 import { auditLogs, features, memberships, planFeatures, plans, schoolFeatureOverrides, schools, users } from "@/lib/db/schema";
 import { setSchoolFeature } from "@/app/actions/platform";
 import { Chip, PageHeader, Section } from "@/components/ui";
@@ -15,17 +15,22 @@ export const metadata: Metadata = { title: "School account" };
 
 export default async function SchoolAccount({ params }: PageProps<"/platform/schools/[id]">) {
   const me = await requirePlatformAdmin();
-  const id = z.string().uuid().safeParse((await params).id);
-  if (!id.success) notFound();
-  const schoolId = id.data;
+  const schoolId = parseId((await params).id);
+  if (!schoolId) notFound();
 
   const d = await withContext({ userId: me.userId, schoolId: null }, async (tx) => {
-    const [school] = await tx.select().from(schools).where(eq(schools.id, schoolId));
-    if (!school) return null;
+    const [row] = await tx.select({ school: schools, planKey: plans.key }).from(schools)
+      .innerJoin(plans, eq(plans.id, schools.planId)).where(eq(schools.id, schoolId));
+    if (!row) return null;
+    const school = { ...row.school, planKey: row.planKey };
     const planRows = await tx.select().from(plans).orderBy(asc(plans.sortOrder));
     const feats = await tx.select().from(features).orderBy(asc(features.sortOrder));
-    const inPlan = new Set((await tx.select().from(planFeatures).where(eq(planFeatures.planKey, school.planKey))).map((r) => r.featureKey));
-    const overrides = new Map((await tx.select().from(schoolFeatureOverrides).where(eq(schoolFeatureOverrides.schoolId, schoolId))).map((o) => [o.featureKey, o.enabled]));
+    const inPlan = new Set((await tx.select({ key: features.key }).from(planFeatures)
+      .innerJoin(features, eq(features.id, planFeatures.featureId))
+      .where(eq(planFeatures.planId, school.planId))).map((r) => r.key));
+    const overrides = new Map((await tx.select({ key: features.key, enabled: schoolFeatureOverrides.enabled }).from(schoolFeatureOverrides)
+      .innerJoin(features, eq(features.id, schoolFeatureOverrides.featureId))
+      .where(eq(schoolFeatureOverrides.schoolId, schoolId))).map((o) => [o.key, o.enabled]));
     const admins = await tx.select({ name: users.fullName, email: users.email, phone: users.phone, title: memberships.title, status: memberships.status })
       .from(memberships).innerJoin(users, eq(users.id, memberships.userId))
       .where(and(eq(memberships.schoolId, schoolId), eq(memberships.role, "school_admin")));

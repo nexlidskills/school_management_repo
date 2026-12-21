@@ -9,7 +9,6 @@
  */
 import { Client } from "pg";
 import { hash } from "@node-rs/argon2";
-import { randomUUID } from "node:crypto";
 import { seedAcademics } from "./seed-academics";
 
 export const DEMO_PASSWORD = "Termly2026!";
@@ -52,39 +51,42 @@ export async function seed(connectionString: string, log = console.log) {
       await c.query("insert into features(key,name,description,sort_order) values ($1,$2,$3,$4)", [key, name, desc, i]);
     for (const [i, [key, name, desc, feats]] of PLANS.entries()) {
       await c.query("insert into plans(key,name,description,sort_order) values ($1,$2,$3,$4)", [key, name, desc, i]);
-      for (const f of feats) await c.query("insert into plan_features values ($1,$2)", [key, f]);
+      await c.query(
+        `insert into plan_features(plan_id, feature_id)
+         select p.id, f.id from plans p, features f where p.key = $1 and f.key = any($2::text[])`, [key, feats]);
     }
 
-    const userIds = new Map<string, string>();
+    const userIds = new Map<string, number>();
     async function user(u: { name: string; email?: string; phone?: string; platform?: boolean }) {
       const k = u.email ?? u.phone!;
       if (userIds.has(k)) return userIds.get(k)!;
-      const id = randomUUID();
-      await c.query(
-        `insert into users(id, full_name, email, phone, password_hash, is_platform_admin, must_change_password)
-         values ($1,$2,$3,$4,$5,$6,false)`,
-        [id, u.name, u.email ?? null, u.phone ?? null, pw, !!u.platform],
+      const { rows } = await c.query<{ id: number }>(
+        `insert into users(full_name, email, phone, password_hash, is_platform_admin, must_change_password)
+         values ($1,$2,$3,$4,$5,false) returning id`,
+        [u.name, u.email ?? null, u.phone ?? null, pw, !!u.platform],
       );
+      const id = rows[0].id;
       userIds.set(k, id);
       return id;
     }
 
     const platformId = await user({ name: "Termly Operations", email: "platform@termly.example", platform: true });
 
+    // Schools get fixed, easy-to-remember ids: Greenfield (the demo school) is 1.
     async function school(s: {
-      name: string; code: string; levels: string[]; plan: string; status: string; city: string; state: string;
+      id: number; name: string; code: string; levels: string[]; plan: string; status: string; city: string; state: string;
       address: string; phone: string; email: string; motto: string; ends: string | null; people: SeedUser[];
     }) {
-      const sid = randomUUID();
+      const sid = s.id;
       await c.query(
-        `insert into schools(id,name,short_code,levels,address,city,state,phone,email,motto,status,plan_key,subscription_ends_on)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        `insert into schools(id,name,short_code,levels,address,city,state,phone,email,motto,status,plan_id,subscription_ends_on)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,(select id from plans where key = $12),$13)`,
         [sid, s.name, s.code, s.levels, s.address, s.city, s.state, s.phone, s.email, s.motto, s.status, s.plan, s.ends],
       );
       await c.query(
         `insert into audit_logs(school_id, actor_user_id, actor_name, actor_role, action, entity_type, entity_id, summary)
          values ($1,$2,'Termly Operations','Platform administrator','school.created','school',$4,$3)`,
-        [sid, platformId, `School account created on the ${s.plan} plan`, sid],
+        [sid, platformId, `School account created on the ${s.plan} plan`, String(sid)],
       );
       for (const p of s.people) {
         const uid = await user(p);
@@ -95,7 +97,7 @@ export async function seed(connectionString: string, log = console.log) {
     }
 
     const gms = await school({
-      name: "Greenfield Model Schools", code: "GMS", levels: ["nursery", "primary", "junior_secondary", "senior_secondary"],
+      id: 1, name: "Greenfield Model Schools", code: "GMS", levels: ["nursery", "primary", "junior_secondary", "senior_secondary"],
       plan: "premium", status: "active", city: "Ikeja", state: "Lagos", address: "14 Adeola Crescent",
       phone: "0801 555 0142", email: "info@greenfield.example", motto: "Knowledge, character, service", ends: "2027-09-15",
       people: [
@@ -109,7 +111,7 @@ export async function seed(connectionString: string, log = console.log) {
       ],
     });
     const cva = await school({
-      name: "Crestview Academy", code: "CVA", levels: ["primary", "junior_secondary", "senior_secondary"],
+      id: 2, name: "Crestview Academy", code: "CVA", levels: ["primary", "junior_secondary", "senior_secondary"],
       plan: "starter", status: "active", city: "Gwarinpa", state: "FCT Abuja", address: "3 Crescent Close",
       phone: "0902 555 0170", email: "office@crestview.example", motto: "Excellence in all things", ends: "2027-01-10",
       people: [
@@ -120,14 +122,19 @@ export async function seed(connectionString: string, log = console.log) {
       ],
     });
     // Crestview bought fees and payments as an add-on to the Starter plan.
-    await c.query("insert into school_feature_overrides(school_id, feature_key, enabled, reason, updated_by) values ($1,'finance',true,'Add-on purchased',$2)",
+    await c.query(
+      `insert into school_feature_overrides(school_id, feature_id, enabled, reason, updated_by)
+       values ($1,(select id from features where key = 'finance'),true,'Add-on purchased',$2)`,
       [cva, platformId]);
     await school({
-      name: "St. Bridget's Nursery and Primary", code: "SBN", levels: ["nursery", "primary"],
+      id: 3, name: "St. Bridget's Nursery and Primary", code: "SBN", levels: ["nursery", "primary"],
       plan: "standard", status: "suspended", city: "Independence Layout", state: "Enugu", address: "21 Park Avenue",
       phone: "0813 555 0190", email: "admin@stbridgets.example", motto: "Faith and learning", ends: "2026-11-30",
       people: [{ name: "Mrs. Chinwe Obi", email: "head@stbridgets.example", role: "school_admin", title: "Head teacher" }],
     });
+
+    // New schools created on the platform continue from 4.
+    await c.query("select setval(pg_get_serial_sequence('schools','id'), (select max(id) from schools))");
 
     await seedAcademics(c, { GMS: gms, CVA: cva }, userIds);
 

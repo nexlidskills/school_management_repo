@@ -3,9 +3,9 @@ import { Client } from "pg";
 import { asApp, attempt, lookup } from "./helpers";
 import { TEST_OWNER_URL } from "./env";
 
-let S: Record<string, string>;
-let U: Record<string, string>;
-const ids: Record<string, string> = {};
+let S: Record<string, number>;
+let U: Record<string, number>;
+const ids: Record<string, number> = {};
 
 beforeAll(async () => {
   const l = await lookup();
@@ -92,8 +92,8 @@ describe("phase 1: role scoping inside a school", () => {
   });
 
   it("a teacher sees only students in arms they teach", async () => {
-    const seen = async (u: string) =>
-      asApp(u, S.GMS, async (c) => (await c.query("select id from students")).rows.map((x) => x.id as string));
+    const seen = async (u: number) =>
+      asApp(u, S.GMS, async (c) => (await c.query("select id from students")).rows.map((x) => x.id as number));
     const ng = await seen(ngozi());
     const tu = await seen(tunde());
     // Ngozi: JSS 1 A (class + English), JSS 1 B and SS 1 A (English). Tunde also has Primary 4 A.
@@ -243,14 +243,14 @@ describe("phase 1: business rules in the database", () => {
   it("new academic records are refused when the plan lacks the academics feature", async () => {
     const owner = new Client({ connectionString: TEST_OWNER_URL });
     await owner.connect();
-    await owner.query("insert into school_feature_overrides(school_id, feature_key, enabled, reason) values ($1,'academics',false,'test')", [S.CVA]);
+    await owner.query("insert into school_feature_overrides(school_id, feature_id, enabled, reason) select $1, id, false, 'test' from features where key = 'academics'", [S.CVA]);
     try {
       await asApp(cvaAdmin(), S.CVA, async (c) => {
         const err = await attempt(c, "insert into subjects(school_id, name, code) values ($1, 'French', 'FRE')", [S.CVA]);
         expect(err?.code).toBe("P0403");
       });
     } finally {
-      await owner.query("delete from school_feature_overrides where school_id = $1 and feature_key = 'academics'", [S.CVA]);
+      await owner.query("delete from school_feature_overrides where school_id = $1 and feature_id = (select id from features where key = 'academics')", [S.CVA]);
       await owner.end();
     }
   });

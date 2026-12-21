@@ -23,7 +23,7 @@ export const db = drizzle(pool, { schema });
 export type Db = typeof db;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-export type DbContext = { userId: string | null; schoolId: string | null };
+export type DbContext = { userId: number | null; schoolId: number | null };
 
 /**
  * Runs `fn` inside one transaction that is bound to a user and a school.
@@ -34,7 +34,7 @@ export type DbContext = { userId: string | null; schoolId: string | null };
 export async function withContext<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(
-      sql`select set_config('app.user_id', ${ctx.userId ?? ""}, true), set_config('app.school_id', ${ctx.schoolId ?? ""}, true)`,
+      sql`select set_config('app.user_id', ${ctx.userId == null ? "" : String(ctx.userId)}, true), set_config('app.school_id', ${ctx.schoolId == null ? "" : String(ctx.schoolId)}, true)`,
     );
     return fn(tx);
   });

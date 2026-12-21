@@ -4,10 +4,15 @@
  * The source of truth for the database is db/migrations/*.sql (tables, Row-Level
  * Security, triggers and functions). Keep this file in step with them.
  */
-import { pgTable, text, uuid, boolean, integer, timestamp, date, bigint, bigserial, jsonb, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, boolean, integer, timestamp, date, bigint, jsonb, unique } from "drizzle-orm/pg-core";
+
+/** Every table's primary key: an auto-numbered BIGINT identity column called id. */
+const id = () => bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity();
+const ref = (name: string) => bigint(name, { mode: "number" });
 
 export const plans = pgTable("plans", {
-  key: text("key").primaryKey(),
+  id: id(),
+  key: text("key").notNull().unique(),
   name: text("name").notNull(),
   description: text("description").notNull(),
   priceKoboPerTerm: bigint("price_kobo_per_term", { mode: "number" }).notNull(),
@@ -15,7 +20,8 @@ export const plans = pgTable("plans", {
 });
 
 export const features = pgTable("features", {
-  key: text("key").primaryKey(),
+  id: id(),
+  key: text("key").notNull().unique(),
   name: text("name").notNull(),
   description: text("description").notNull(),
   sortOrder: integer("sort_order").notNull(),
@@ -23,12 +29,12 @@ export const features = pgTable("features", {
 
 export const planFeatures = pgTable(
   "plan_features",
-  { planKey: text("plan_key").notNull(), featureKey: text("feature_key").notNull() },
-  (t) => [primaryKey({ columns: [t.planKey, t.featureKey] })],
+  { id: id(), planId: ref("plan_id").notNull(), featureId: ref("feature_id").notNull() },
+  (t) => [unique().on(t.planId, t.featureId)],
 );
 
 export const schools = pgTable("schools", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: id(),
   name: text("name").notNull(),
   shortCode: text("short_code").notNull(),
   levels: text("levels").array().notNull(),
@@ -39,7 +45,7 @@ export const schools = pgTable("schools", {
   email: text("email"),
   motto: text("motto").notNull(),
   status: text("status").notNull().default("trial"),
-  planKey: text("plan_key").notNull(),
+  planId: ref("plan_id").notNull(),
   subscriptionEndsOn: date("subscription_ends_on"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -48,18 +54,19 @@ export const schools = pgTable("schools", {
 export const schoolFeatureOverrides = pgTable(
   "school_feature_overrides",
   {
-    schoolId: uuid("school_id").notNull(),
-    featureKey: text("feature_key").notNull(),
+    id: id(),
+    schoolId: ref("school_id").notNull(),
+    featureId: ref("feature_id").notNull(),
     enabled: boolean("enabled").notNull(),
     reason: text("reason").notNull(),
-    updatedBy: uuid("updated_by"),
+    updatedBy: ref("updated_by"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.schoolId, t.featureKey] })],
+  (t) => [unique().on(t.schoolId, t.featureId)],
 );
 
 export const users = pgTable("users", {
-  id: uuid("id").primaryKey(),
+  id: id(),
   fullName: text("full_name").notNull(),
   email: text("email"),
   phone: text("phone"),
@@ -75,21 +82,21 @@ export const users = pgTable("users", {
 });
 
 export const memberships = pgTable("memberships", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  schoolId: uuid("school_id").notNull(),
-  userId: uuid("user_id").notNull(),
+  id: id(),
+  schoolId: ref("school_id").notNull(),
+  userId: ref("user_id").notNull(),
   role: text("role").notNull(),
   title: text("title").notNull().default(""),
   status: text("status").notNull().default("active"),
-  createdBy: uuid("created_by"),
+  createdBy: ref("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const auditLogs = pgTable("audit_logs", {
-  id: bigserial("id", { mode: "number" }).primaryKey(),
-  schoolId: uuid("school_id"),
-  actorUserId: uuid("actor_user_id"),
+  id: id(),
+  schoolId: ref("school_id"),
+  actorUserId: ref("actor_user_id"),
   actorName: text("actor_name").notNull().default(""),
   actorRole: text("actor_role").notNull().default(""),
   action: text("action").notNull(),

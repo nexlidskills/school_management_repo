@@ -44,7 +44,7 @@ export function AddUserForm() {
   );
 }
 
-export function ResetPasswordButton({ userId }: { userId: string }) {
+export function ResetPasswordButton({ userId }: { userId: number }) {
   const [state, action, pending] = useActionState<FormState, FormData>(resetUserPassword, undefined);
   return (
     <form action={action} className="inline">

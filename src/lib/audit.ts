@@ -11,10 +11,10 @@ export async function audit(
   tx: Tx,
   actor: CurrentUser,
   entry: {
-    schoolId: string | null;
+    schoolId: number | null;
     action: string;
     entityType: string;
-    entityId?: string | null;
+    entityId?: string | number | null;
     summary: string;
     changes?: Record<string, unknown> | null;
     ip?: string | null;
@@ -27,7 +27,7 @@ export async function audit(
     actorRole: actor.membership ? ROLE_LABELS[actor.membership.role] : actor.isPlatformAdmin ? "Platform administrator" : "",
     action: entry.action,
     entityType: entry.entityType,
-    entityId: entry.entityId ?? null,
+    entityId: entry.entityId == null ? null : String(entry.entityId),
     summary: entry.summary,
     changes: entry.changes ?? null,
     ip: entry.ip ?? null,

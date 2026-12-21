@@ -21,12 +21,12 @@ export default async function TeachersPage({ searchParams }: PageProps<"/academi
     if (!chosen) return null;
     const arms = await loadArms(tx, chosen.id);
     const staff = await staffDirectory(tx);
-    const classTeachers = await rows<{ class_arm_id: string; staff_id: string }>(tx, sql`
+    const classTeachers = await rows<{ class_arm_id: number; staff_id: number }>(tx, sql`
       select class_arm_id, staff_id from class_teacher_assignments where session_id = ${chosen.id}`);
-    const subjects = await rows<{ class_id: string; subject_id: string; name: string; is_core: boolean }>(tx, sql`
+    const subjects = await rows<{ class_id: number; subject_id: number; name: string; is_core: boolean }>(tx, sql`
       select cs.class_id, cs.subject_id, s.name, cs.is_core from class_subjects cs join subjects s on s.id = cs.subject_id
       where cs.session_id = ${chosen.id} order by s.name`);
-    const subjectTeachers = await rows<{ class_arm_id: string; subject_id: string; staff_id: string }>(tx, sql`
+    const subjectTeachers = await rows<{ class_arm_id: number; subject_id: number; staff_id: number }>(tx, sql`
       select class_arm_id, subject_id, staff_id from subject_teacher_assignments where session_id = ${chosen.id}`);
     return { sessions: list, session: chosen, arms, staff, classTeachers, subjects, subjectTeachers };
   });
@@ -106,7 +106,7 @@ function Row({ label, children }: { label: React.ReactNode; children: React.Reac
   );
 }
 
-function Select({ name, value, options }: { name: string; value?: string; options: { value: string; label: string }[] }) {
+function Select({ name, value, options }: { name: string; value?: string | number; options: { value: string | number; label: string }[] }) {
   return (
     <select name={name} defaultValue={value ?? ""} className="input min-h-9 w-48 py-1 text-sm sm:w-56" aria-label="Teacher">
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

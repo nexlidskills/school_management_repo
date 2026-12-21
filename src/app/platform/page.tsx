@@ -18,7 +18,7 @@ export default async function PlatformHome() {
       parents: sql<number>`count(${memberships.id}) filter (where ${memberships.role} = 'parent' and ${memberships.status} = 'active')::int`,
     })
       .from(schools)
-      .innerJoin(plans, eq(plans.key, schools.planKey))
+      .innerJoin(plans, eq(plans.id, schools.planId))
       .leftJoin(memberships, eq(memberships.schoolId, schools.id))
       .groupBy(schools.id, plans.name)
       .orderBy(asc(schools.name)),

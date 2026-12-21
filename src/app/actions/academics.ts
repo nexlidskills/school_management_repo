@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseId, zId } from "@/lib/ids";
 import { sql } from "drizzle-orm";
 import { withContext, one, rows } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -11,7 +12,7 @@ import { hasFeature } from "@/lib/guards";
 import { LEVELS } from "@/lib/school";
 import type { FormState } from "./auth";
 
-const id = z.string().uuid();
+const id = zId();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
 const optDay = z.union([day, z.literal("")]).transform((v) => v || null);
 
@@ -49,7 +50,7 @@ export async function createSession(_: FormState, form: FormData): Promise<FormS
   const [a, b] = d.name.split("/").map(Number);
   if (b !== a + 1) return { fieldErrors: { name: "The second year must follow the first, e.g. 2027/2028." } };
   return run(me, async (tx, ip) => {
-    const s = await one<{ id: string }>(tx, sql`
+    const s = await one<{ id: number }>(tx, sql`
       insert into academic_sessions(school_id, name, starts_on, ends_on)
       values (${me.membership.schoolId}, ${d.name}, ${d.t1_start}, ${d.t3_end}) returning id`);
     const terms: [number, string, string, string | null][] = [
@@ -84,7 +85,7 @@ export async function updateTermDates(_: FormState, form: FormData): Promise<For
   if (!p.success) return zodErrors(p.error.issues);
   const d = p.data;
   return run(me, async (tx, ip) => {
-    const t = await one<{ session_id: string; ordinal: number; name: string; starts_on: string; ends_on: string; next_term_begins_on: string | null; session: string }>(tx, sql`
+    const t = await one<{ session_id: number; ordinal: number; name: string; starts_on: string; ends_on: string; next_term_begins_on: string | null; session: string }>(tx, sql`
       select t.session_id, t.ordinal, t.name, t.starts_on, t.ends_on, t.next_term_begins_on, s.name as session
       from terms t join academic_sessions s on s.id = t.session_id where t.id = ${d.term_id}`);
     if (!t) return { error: "Term not found." };
@@ -128,7 +129,7 @@ export async function closeTerm(_: FormState, form: FormData): Promise<FormState
   const me = await admin();
   const termId = id.parse(form.get("term_id"));
   return run(me, async (tx, ip) => {
-    const t = await one<{ name: string; session: string; session_id: string; ordinal: number }>(tx, sql`
+    const t = await one<{ name: string; session: string; session_id: number; ordinal: number }>(tx, sql`
       update terms t set status = 'closed', closed_at = now() from academic_sessions s
       where t.id = ${termId} and s.id = t.session_id and t.status = 'active'
       returning t.name, s.name as session, t.session_id, t.ordinal`);
@@ -164,7 +165,7 @@ export async function createClass(_: FormState, form: FormData): Promise<FormSta
   const arms = armList(p.data.arms);
   if (arms.some((a) => a.length > 20)) return { fieldErrors: { arms: "Arm names must be short, e.g. A, B or Gold." } };
   return run(me, async (tx, ip) => {
-    const c = await one<{ id: string }>(tx, sql`
+    const c = await one<{ id: number }>(tx, sql`
       insert into classes(school_id, name, level, sort_order, is_terminal)
       values (${me.membership.schoolId}, ${p.data.name}, ${p.data.level},
               coalesce((select max(sort_order) from classes), 0) + 10, ${!!p.data.is_terminal})
@@ -222,7 +223,7 @@ export async function addArm(_: FormState, form: FormData): Promise<FormState> {
   const p = NewArm.safeParse(Object.fromEntries(form));
   if (!p.success) return zodErrors(p.error.issues);
   return run(me, async (tx, ip) => {
-    const a = await one<{ id: string; class: string }>(tx, sql`
+    const a = await one<{ id: number; class: string }>(tx, sql`
       insert into class_arms(school_id, class_id, name, capacity) values (${me.membership.schoolId}, ${p.data.class_id}, ${p.data.name}, ${p.data.capacity})
       returning id, (select name from classes where id = ${p.data.class_id}) as class`);
     await audit(tx, me, {
@@ -266,7 +267,7 @@ export async function createSubject(_: FormState, form: FormData): Promise<FormS
   const p = NewSubject.safeParse(Object.fromEntries(form));
   if (!p.success) return zodErrors(p.error.issues);
   return run(me, async (tx, ip) => {
-    const s = await one<{ id: string }>(tx, sql`insert into subjects(school_id, name, code) values (${me.membership.schoolId}, ${p.data.name}, ${p.data.code}) returning id`);
+    const s = await one<{ id: number }>(tx, sql`insert into subjects(school_id, name, code) values (${me.membership.schoolId}, ${p.data.name}, ${p.data.code}) returning id`);
     await audit(tx, me, {
       schoolId: me.membership.schoolId, action: "subject.created", entityType: "subject", entityId: s!.id,
       summary: `Added subject ${p.data.name} (${p.data.code})`, ip,
@@ -299,10 +300,11 @@ export async function saveClassSubjects(_: FormState, form: FormData): Promise<F
   const me = await admin();
   const sessionId = id.parse(form.get("session_id"));
   const classId = id.parse(form.get("class_id"));
-  const chosen = new Set(form.getAll("subject").map(String).filter((v) => id.safeParse(v).success));
-  const electives = new Set(form.getAll("elective").map(String));
+  const ids = (k: string) => form.getAll(k).map(parseId).filter((v): v is number => v !== null);
+  const chosen = new Set(ids("subject"));
+  const electives = new Set(ids("elective"));
   return run(me, async (tx, ip) => {
-    const current = await rows<{ subject_id: string; is_core: boolean; name: string }>(tx, sql`
+    const current = await rows<{ subject_id: number; is_core: boolean; name: string }>(tx, sql`
       select cs.subject_id, cs.is_core, s.name from class_subjects cs join subjects s on s.id = cs.subject_id
       where cs.session_id = ${sessionId} and cs.class_id = ${classId}`);
     const removed = current.filter((c) => !chosen.has(c.subject_id));

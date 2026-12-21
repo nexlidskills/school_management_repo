@@ -67,13 +67,13 @@ export function Field({
 export function SelectField({
   label, name, options, defaultValue, required = true, error,
 }: {
-  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; required?: boolean; error?: string;
+  label: string; name: string; options: { value: string | number; label: string }[]; defaultValue?: string | number | null; required?: boolean; error?: string;
 }) {
   const id = `f-${name}`;
   return (
     <div>
       <label htmlFor={id} className="label">{label}</label>
-      <select id={id} name={name} defaultValue={defaultValue} required={required} className="input">
+      <select id={id} name={name} defaultValue={defaultValue ?? undefined} required={required} className="input">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       {error ? <p className="mt-1 text-sm text-red">{error}</p> : null}

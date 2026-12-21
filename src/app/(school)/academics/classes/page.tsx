@@ -12,7 +12,7 @@ import { AcademicsTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Classes and arms" };
 
-type ClassRow = { id: string; name: string; level: Level; sort_order: number; next_class_id: string | null; is_terminal: boolean; status: string };
+type ClassRow = { id: number; name: string; level: Level; sort_order: number; next_class_id: number | null; is_terminal: boolean; status: string };
 
 export default async function ClassesPage() {
   const me = await requireSchoolUser("academics.manage");

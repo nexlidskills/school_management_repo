@@ -3,6 +3,7 @@ import Link from "next/link";
 import { sql } from "drizzle-orm";
 import { requireSchoolUser, contextOf } from "@/lib/auth/session";
 import { withContext, rows } from "@/lib/db";
+import { parseId } from "@/lib/ids";
 import { requireFeature } from "@/lib/guards";
 import { arms as loadArms, currentSession } from "@/lib/academics-data";
 import { roleCan } from "@/lib/permissions";
@@ -14,7 +15,7 @@ import { Avatar } from "@/components/avatar";
 export const metadata: Metadata = { title: "Students" };
 
 type Row = {
-  id: string; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
+  id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
   status: string; arm: string | null; level: Level | null; guardian: string | null; guardian_phone: string | null; has_photo: boolean;
 };
 
@@ -25,7 +26,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
   await requireFeature(me, "academics");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
-  const arm = typeof sp.arm === "string" && /^[0-9a-f-]{36}$/.test(sp.arm) ? sp.arm : "";
+  const arm = String(parseId(sp.arm) ?? "");
   const status = typeof sp.status === "string" && (sp.status in STUDENT_STATUS_LABELS || sp.status === "all") ? sp.status : "active";
   const canManage = roleCan(me.membership.role, "students.manage");
 

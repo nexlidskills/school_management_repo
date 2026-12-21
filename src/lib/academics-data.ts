@@ -1,14 +1,15 @@
 import "server-only";
+import { parseId } from "@/lib/ids";
 import { sql } from "drizzle-orm";
 import { rows, one, type Tx } from "@/lib/db";
 
-export type SessionRow = { id: string; name: string; starts_on: string; ends_on: string; status: string };
+export type SessionRow = { id: number; name: string; starts_on: string; ends_on: string; status: string };
 export type TermRow = {
-  id: string; session_id: string; ordinal: number; name: string; starts_on: string; ends_on: string;
+  id: number; session_id: number; ordinal: number; name: string; starts_on: string; ends_on: string;
   next_term_begins_on: string | null; status: string;
 };
 export type ArmRow = {
-  id: string; class_id: string; class_name: string; arm: string; label: string; level: string; sort_order: number;
+  id: number; class_id: number; class_name: string; arm: string; label: string; level: string; sort_order: number;
   status: string; capacity: number | null; students: number;
 };
 
@@ -32,23 +33,23 @@ export async function currentSession(tx: Tx) {
 /** Pick the session named in the URL, else the current one, else the latest. */
 export async function chosenSession(tx: Tx, requested?: string | string[]) {
   const list = await rows<SessionRow>(tx, sql`select id, name, starts_on, ends_on, status from academic_sessions order by starts_on desc`);
-  const want = typeof requested === "string" ? requested : undefined;
+  const want = parseId(requested);
   const chosen = list.find((s) => s.id === want) ?? list.find((s) => s.status === "active") ?? list[0];
   return { list, chosen };
 }
 
 /** Class arms with the number of students currently in each (for the given session). */
-export async function arms(tx: Tx, sessionId?: string | null, includeArchived = false) {
+export async function arms(tx: Tx, sessionId?: number | null, includeArchived = false) {
   return rows<ArmRow>(tx, sql`
     select a.id, c.id as class_id, c.name as class_name, a.name as arm, c.name || ' ' || a.name as label, c.level, c.sort_order,
            a.status, a.capacity,
            (select count(*)::int from enrollments e where e.class_arm_id = a.id and e.status = 'active'
-              and (${sessionId ?? null}::uuid is null or e.session_id = ${sessionId ?? null}::uuid)) as students
+              and (${sessionId ?? null}::bigint is null or e.session_id = ${sessionId ?? null}::bigint)) as students
     from class_arms a join classes c on c.id = a.class_id
     where (${includeArchived} or (a.status = 'active' and c.status = 'active'))
     order by c.sort_order, c.name, a.name`);
 }
 
 export async function staffDirectory(tx: Tx) {
-  return rows<{ staff_id: string; display_name: string; user_id: string | null }>(tx, sql`select * from app.staff_directory()`);
+  return rows<{ staff_id: number; display_name: string; user_id: number | null }>(tx, sql`select * from app.staff_directory()`);
 }

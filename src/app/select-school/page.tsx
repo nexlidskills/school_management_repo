@@ -13,7 +13,7 @@ export default async function SelectSchool({ searchParams }: PageProps<"/select-
   if (!me) redirect("/login");
   if (me.mustChangePassword) redirect("/account/password");
   const rows = (await pool.query("select * from app.auth_user_memberships($1)", [me.userId])).rows as {
-    membership_id: string; school_name: string; school_status: string; role: SchoolRole; title: string;
+    membership_id: number; school_name: string; school_status: string; role: SchoolRole; title: string;
   }[];
   const sp = await searchParams;
 

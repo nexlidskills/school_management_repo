@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { parseId } from "@/lib/ids";
 import { eq } from "drizzle-orm";
 import { pool, withContext } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -12,7 +13,7 @@ import {
 } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 
-export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string; secret?: string; id?: string } | undefined;
+export type FormState = { error?: string; fieldErrors?: Record<string, string>; ok?: string; secret?: string; id?: number } | undefined;
 
 const GENERIC = "The email/phone number or password is not correct.";
 
@@ -65,9 +66,10 @@ export async function logout() {
 export async function chooseSchool(form: FormData) {
   const me = await getCurrentUser();
   if (!me) redirect("/login");
-  const id = String(form.get("membershipId") ?? "");
-  if (id === "platform" && me.isPlatformAdmin) redirect("/platform");
-  const ok = await switchMembership(id);
+  const raw = String(form.get("membershipId") ?? "");
+  if (raw === "platform" && me.isPlatformAdmin) redirect("/platform");
+  const id = parseId(raw);
+  const ok = id !== null && (await switchMembership(id));
   redirect(ok ? "/dashboard" : "/select-school?error=1");
 }
 

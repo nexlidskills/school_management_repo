@@ -6,9 +6,9 @@
  */
 import type { Client } from "pg";
 
-type Ids = Record<string, string>;
+type Ids = Record<string, number>;
 
-async function ins(c: Client, table: string, row: Record<string, unknown>): Promise<string> {
+async function ins(c: Client, table: string, row: Record<string, unknown>): Promise<number> {
   const keys = Object.keys(row);
   const r = await c.query(
     `insert into ${table}(${keys.join(",")}) values (${keys.map((_, i) => `$${i + 1}`).join(",")}) returning *`,
@@ -36,7 +36,7 @@ const SESSIONS = [
   },
 ] as const;
 
-async function sessions(c: Client, school: string, list: readonly (typeof SESSIONS)[number][]): Promise<Ids> {
+async function sessions(c: Client, school: number, list: readonly (typeof SESSIONS)[number][]): Promise<Ids> {
   const ids: Ids = {};
   for (const s of list) {
     const sid = await ins(c, "academic_sessions", { school_id: school, name: s.name, starts_on: s.starts, ends_on: s.ends, status: s.status });
@@ -53,7 +53,7 @@ async function sessions(c: Client, school: string, list: readonly (typeof SESSIO
 
 type ClassDef = { name: string; level: string; arms: string[]; terminal?: boolean };
 
-async function classes(c: Client, school: string, defs: ClassDef[]) {
+async function classes(c: Client, school: number, defs: ClassDef[]) {
   const classIds: Ids = {};
   const armIds: Ids = {};
   for (const [i, d] of defs.entries()) {
@@ -85,7 +85,7 @@ const LEVEL_SUBJECTS: Record<string, string[]> = {
   senior_secondary: ["ENG", "MTH", "CIV", "BIO", "CHM", "PHY", "ECO", "GOV", "LIT*", "FMT*", "CMP*"],
 };
 
-async function subjects(c: Client, school: string, codes?: string[]): Promise<Ids> {
+async function subjects(c: Client, school: number, codes?: string[]): Promise<Ids> {
   const ids: Ids = {};
   for (const [code, name] of SUBJECTS) {
     if (codes && !codes.includes(code)) continue;
@@ -94,7 +94,7 @@ async function subjects(c: Client, school: string, codes?: string[]): Promise<Id
   return ids;
 }
 
-async function classSubjects(c: Client, school: string, sessionIds: string[], defs: ClassDef[], classIds: Ids, subj: Ids) {
+async function classSubjects(c: Client, school: number, sessionIds: number[], defs: ClassDef[], classIds: Ids, subj: Ids) {
   for (const sid of sessionIds) {
     for (const d of defs) {
       for (const raw of LEVEL_SUBJECTS[d.level]) {
@@ -112,7 +112,7 @@ type StaffDef = {
   email?: string; phone?: string; userEmail?: string; type?: string; employed: string; qualification: string;
 };
 
-async function staff(c: Client, school: string, list: StaffDef[], users: Map<string, string>) {
+async function staff(c: Client, school: number, list: StaffDef[], users: Map<string, number>) {
   const depts: Ids = {};
   const poss: Ids = {};
   const ids: Ids = {};
@@ -144,8 +144,8 @@ function phone(n: number) {
 }
 
 async function people(
-  c: Client, school: string, code: string, families: FamilyDef[], students: StudentDef[], armIds: Ids, prevArm: (arm: string) => string | null,
-  sessionIds: Ids, users: Map<string, string>, adminUser: string,
+  c: Client, school: number, code: string, families: FamilyDef[], students: StudentDef[], armIds: Ids, prevArm: (arm: string) => string | null,
+  sessionIds: Ids, users: Map<string, number>, adminUser: number,
 ) {
   const famIds: Ids = {};
   const guardianIds: Ids = {};
@@ -314,7 +314,7 @@ const GMS_STAFF: StaffDef[] = [
   { key: "emeka", no: "GMS/STF/0008", title: "Mr.", first: "Emeka", last: "Nwosu", gender: "male", dept: "Administration", pos: "Security officer", phone: phone(1304), type: "contract", employed: "2021-03-01", qualification: "SSCE" },
 ];
 
-export async function seedAcademics(c: Client, schoolIds: { GMS: string; CVA: string }, users: Map<string, string>) {
+export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA: number }, users: Map<string, number>) {
   const gmsAdmin = users.get("principal@greenfield.example")!;
 
   // ---- Greenfield Model Schools -------------------------------------------

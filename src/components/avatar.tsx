@@ -1,4 +1,4 @@
-export function Avatar({ id, hasPhoto, initials, size = 36 }: { id: string; hasPhoto: boolean; initials: string; size?: number }) {
+export function Avatar({ id, hasPhoto, initials, size = 36 }: { id: number; hasPhoto: boolean; initials: string; size?: number }) {
   return hasPhoto ? (
     // eslint-disable-next-line @next/next/no-img-element -- served by our own authenticated route
     <img src={`/students/${id}/photo`} alt="" width={size} height={size} className="flex-none rounded-full object-cover" style={{ width: size, height: size }} />

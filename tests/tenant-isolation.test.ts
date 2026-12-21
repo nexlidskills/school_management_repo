@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
 import { asApp, attempt, lookup } from "./helpers";
 
-let S: Record<string, string>;
-let U: Record<string, string>;
+let S: Record<string, number>;
+let U: Record<string, number>;
 
 beforeAll(async () => {
   const l = await lookup();
@@ -13,6 +12,19 @@ beforeAll(async () => {
 
 const gmsAdmin = () => U["principal@greenfield.example"];
 const cvaAdmin = () => U["head@crestview.example"];
+
+describe("record ids", () => {
+  it("every school has an easy numeric id: Greenfield (the demo school) is 1", () => {
+    expect(S).toEqual({ GMS: 1, CVA: 2, SBN: 3 });
+  });
+
+  it("a guessed id from another school still finds nothing", async () => {
+    await asApp(cvaAdmin(), S.CVA, async (c) => {
+      expect((await c.query("select id from schools where id = 1")).rowCount).toBe(0);
+      expect((await c.query("select id from students where school_id = 1")).rowCount).toBe(0);
+    });
+  });
+});
 
 describe("school data isolation (enforced by the database)", () => {
   it("a school admin sees only their own school", async () => {
@@ -82,9 +94,16 @@ describe("school data isolation (enforced by the database)", () => {
 
   it("only school administrators can add users", async () => {
     await asApp(U["ngozi.okafor@greenfield.example"], S.GMS, async (c) => {
-      const id = randomUUID();
-      const err = await attempt(c, "insert into users(id, full_name, email, password_hash) values ($1,'Intruder','x@example.com','h')", [id]);
+      const err = await attempt(c, "insert into users(full_name, email, password_hash) values ('Intruder','x@example.com','h')");
       expect(err?.code).toBe("42501");
+      const err2 = await attempt(c, "select app.create_user('Intruder', 'x@example.com', null, 'h')");
+      expect(err2?.code).toBe("42501");
+    });
+    await asApp(gmsAdmin(), S.GMS, async (c) => {
+      const r = await c.query("select app.create_user('New Teacher', 'new.teacher@greenfield.example', null, 'h') as id");
+      expect(typeof r.rows[0].id).toBe("number");
+      const u = await c.query("select is_platform_admin, must_change_password from users where id = $1", [r.rows[0].id]);
+      expect(u.rowCount).toBe(0); // not visible until they are given a role in this school
     });
   });
 
@@ -114,7 +133,7 @@ describe("school data isolation (enforced by the database)", () => {
 describe("platform-only controls", () => {
   it("a school admin cannot change their school's plan or status", async () => {
     await asApp(gmsAdmin(), S.GMS, async (c) => {
-      const err = await attempt(c, "update schools set plan_key = 'starter' where id = $1", [S.GMS]);
+      const err = await attempt(c, "update schools set plan_id = (select id from plans where key = 'starter') where id = $1", [S.GMS]);
       expect(err?.code).toBe("42501");
       const err2 = await attempt(c, "update schools set status = 'active', subscription_ends_on = '2030-01-01' where id = $1", [S.GMS]);
       expect(err2?.code).toBe("42501");
@@ -124,7 +143,7 @@ describe("platform-only controls", () => {
 
   it("a school cannot switch its own features on", async () => {
     await asApp(cvaAdmin(), S.CVA, async (c) => {
-      const err = await attempt(c, "insert into school_feature_overrides(school_id, feature_key, enabled) values ($1,'hr_payroll',true)", [S.CVA]);
+      const err = await attempt(c, "insert into school_feature_overrides(school_id, feature_id, enabled) select $1, id, true from features where key = 'hr_payroll'", [S.CVA]);
       expect(err?.code).toBe("42501");
     });
   });
@@ -147,7 +166,7 @@ describe("platform-only controls", () => {
 describe("feature switches", () => {
   it("follow the plan, with per-school overrides", async () => {
     await asApp(gmsAdmin(), S.GMS, async (c) => {
-      const f = async (school: string) =>
+      const f = async (school: number) =>
         (await c.query("select app.school_features($1) as f", [school])).rows.map((r) => r.f);
       expect(await f(S.GMS)).toContain("hr_payroll"); // premium
       const cva = await f(S.CVA); // starter + finance add-on

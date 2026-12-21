@@ -8,7 +8,7 @@ import { Secret } from "@/components/action-form";
 import { Field, Notice, SelectField, TextArea, Check } from "@/components/ui";
 import { BLOOD_GROUPS, GENOTYPES, RELATIONSHIPS, cap } from "@/lib/school";
 
-type Opt = { value: string; label: string };
+type Opt = { value: string | number; label: string };
 
 export function AdmissionForm({ session, today, arms, guardians }: { session: string; today: string; arms: Opt[]; guardians: Opt[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(admitStudent, undefined);

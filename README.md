@@ -30,6 +30,13 @@ Greenfield's demo data has sessions 2025/2026 (closed) and 2026/2027 (first term
 from Nursery 1 to SS 3, 26 subjects, 8 staff, 13 families and 34 students (one withdrawn, one
 graduated). Crestview has 3 students, one of them the second child of the shared Adeyemi parent.
 
+**School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
+`school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
+demo/test school), **Crestview = 2**, **St. Bridget's = 3**. A school created on the platform gets the
+next number (4, 5, …). Page addresses use these ids too, for example `/students/38` or
+`/platform/schools/2`. Knowing an id gives no access: the database still checks every request against
+the signed-in user's school.
+
 ## Running it locally
 
 Requirements: Node.js 22 and PostgreSQL 16.
@@ -95,7 +102,11 @@ Other commands:
    A student's status changes only through `app.change_student_status()`, which closes the enrolment and
    writes an unchangeable history row. Staff changes are written to employment history by a trigger.
    Past enrolments cannot be edited.
-9. **Sign-in.**
+9. **Readable ids, same protection.** Ids are plain numbers, so they can be guessed; that is fine because
+   access never depends on an id being secret. A Crestview user asking for Greenfield's student 38 gets
+   "not found", exactly as for a student that does not exist. New sign-in accounts are created through
+   `app.create_user()`, which only administrators may call and which never creates a platform admin.
+10. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.

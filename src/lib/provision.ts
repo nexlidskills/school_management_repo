@@ -1,13 +1,23 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Tx } from "@/lib/db";
-import { memberships, users } from "@/lib/db/schema";
+import { memberships } from "@/lib/db/schema";
 import { hashPassword, temporaryPassword } from "@/lib/auth/password";
 import type { SchoolUser } from "@/lib/auth/session";
 import type { SchoolRole } from "@/lib/permissions";
 
-export type Provisioned = { userId: string; secret?: string; linkedExisting: boolean; alreadyMember: boolean };
+/** Creates a sign-in account (through app.create_user) and returns its id. */
+export async function createUser(
+  tx: Tx,
+  u: { fullName: string; email: string | null; phone: string | null; password: string },
+): Promise<number> {
+  const r = await tx.execute<{ id: number }>(
+    sql`select app.create_user(${u.fullName}, ${u.email}, ${u.phone}, ${await hashPassword(u.password)}) as id`,
+  );
+  return r.rows[0].id;
+}
+
+export type Provisioned = { userId: number; secret?: string; linkedExisting: boolean; alreadyMember: boolean };
 
 /**
  * Gives a person a role in the current school. Links their existing Termly
@@ -20,16 +30,13 @@ export async function provisionMember(
   me: SchoolUser,
   p: { fullName: string; email: string | null; phone: string | null; role: SchoolRole; title?: string },
 ): Promise<Provisioned> {
-  const found = await tx.execute<{ id: string | null }>(sql`select app.find_user_for_linking(${p.email}, ${p.phone}) as id`);
+  const found = await tx.execute<{ id: number | null }>(sql`select app.find_user_for_linking(${p.email}, ${p.phone}) as id`);
   let userId = found.rows[0]?.id ?? null;
   let secret: string | undefined;
   const linkedExisting = !!userId;
   if (!userId) {
-    userId = randomUUID();
     secret = temporaryPassword();
-    await tx.insert(users).values({
-      id: userId, fullName: p.fullName, email: p.email, phone: p.phone, passwordHash: await hashPassword(secret), mustChangePassword: true,
-    });
+    userId = await createUser(tx, { fullName: p.fullName, email: p.email, phone: p.phone, password: secret });
   }
   const existing = await tx.select({ id: memberships.id, status: memberships.status }).from(memberships)
     .where(and(eq(memberships.schoolId, me.membership.schoolId), eq(memberships.userId, userId), eq(memberships.role, p.role)));

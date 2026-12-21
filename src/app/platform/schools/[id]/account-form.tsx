@@ -6,7 +6,7 @@ import type { FormState } from "@/app/actions/auth";
 import { Field, Notice, SelectField } from "@/components/ui";
 
 export function AccountForm({ school, plans }: {
-  school: { id: string; status: string; planKey: string; ends: string | null };
+  school: { id: number; status: string; planKey: string; ends: string | null };
   plans: { value: string; label: string }[];
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateSchoolAccount, undefined);

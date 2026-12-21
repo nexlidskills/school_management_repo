@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getCurrentUser, contextOf } from "@/lib/auth/session";
 import { withContext, one } from "@/lib/db";
+import { parseId } from "@/lib/ids";
 
 /**
  * Serves a student's photo. The query runs under the signed-in user's
@@ -8,9 +9,9 @@ import { withContext, one } from "@/lib/db";
  * the student's teachers and the student's own parents).
  */
 export async function GET(_: Request, ctx: RouteContext<"/students/[id]/photo">) {
-  const { id } = await ctx.params;
+  const id = parseId((await ctx.params).id);
   const me = await getCurrentUser();
-  if (!me?.membership || me.mustChangePassword || !/^[0-9a-f-]{36}$/.test(id)) return new Response(null, { status: 404 });
+  if (!me?.membership || me.mustChangePassword || !id) return new Response(null, { status: 404 });
   const photo = await withContext(contextOf(me), (tx) =>
     one<{ content_type: string; data: Buffer }>(tx, sql`select content_type, data from student_photos where student_id = ${id}`));
   if (!photo) return new Response(null, { status: 404 });

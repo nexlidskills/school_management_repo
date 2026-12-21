@@ -1,4 +1,8 @@
-import { Client } from "pg";
+import { Client, types } from "pg";
+
+// Same type handling as the app (src/lib/db): ids and counts are numbers, dates stay strings.
+types.setTypeParser(1082, (v) => v);
+types.setTypeParser(20, (v) => (Number.isSafeInteger(Number(v)) ? Number(v) : v) as never);
 import { TEST_OWNER_URL, TEST_URL } from "./env";
 
 /** Looks up ids with the owner role (bypasses RLS) so tests can name people and schools. */
@@ -6,10 +10,10 @@ export async function lookup() {
   const c = new Client({ connectionString: TEST_OWNER_URL });
   await c.connect();
   const schools = Object.fromEntries(
-    (await c.query("select short_code, id from schools")).rows.map((r) => [r.short_code, r.id as string]),
+    (await c.query("select short_code, id from schools")).rows.map((r) => [r.short_code, r.id as number]),
   );
   const users = Object.fromEntries(
-    (await c.query("select coalesce(email::text, phone) as k, id from users")).rows.map((r) => [r.k, r.id as string]),
+    (await c.query("select coalesce(email::text, phone) as k, id from users")).rows.map((r) => [r.k, r.id as number]),
   );
   await c.end();
   return { schools, users };
@@ -19,12 +23,12 @@ export async function lookup() {
  * Runs `fn` as the application role, bound to a user and a school exactly the
  * way the web app does, then rolls everything back.
  */
-export async function asApp<T>(userId: string | null, schoolId: string | null, fn: (c: Client) => Promise<T>): Promise<T> {
+export async function asApp<T>(userId: number | null, schoolId: number | null, fn: (c: Client) => Promise<T>): Promise<T> {
   const c = new Client({ connectionString: TEST_URL });
   await c.connect();
   try {
     await c.query("begin");
-    await c.query("select set_config('app.user_id', $1, true), set_config('app.school_id', $2, true)", [userId ?? "", schoolId ?? ""]);
+    await c.query("select set_config('app.user_id', $1, true), set_config('app.school_id', $2, true)", [userId == null ? "" : String(userId), schoolId == null ? "" : String(schoolId)]);
     return await fn(c);
   } finally {
     await c.query("rollback").catch(() => {});

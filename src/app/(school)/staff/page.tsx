@@ -14,7 +14,7 @@ import { addDepartmentOrPosition, createStaff } from "@/app/actions/staff";
 export const metadata: Metadata = { title: "Staff" };
 
 type Row = {
-  id: string; staff_no: string; title: string; first_name: string; last_name: string; phone: string | null; email: string | null;
+  id: number; staff_no: string; title: string; first_name: string; last_name: string; phone: string | null; email: string | null;
   department: string | null; position: string | null; employment_type: string; status: string; roles: SchoolRole[] | null;
   classes: number; subjects: number;
 };
@@ -36,8 +36,8 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
       from staff st left join departments d on d.id = st.department_id left join positions p on p.id = st.position_id
       where (${showAll} or st.status <> 'exited')
       order by st.status = 'exited', d.name nulls last, st.last_name, st.first_name`);
-    const departments = await rows<{ id: string; name: string }>(tx, sql`select id, name from departments order by name`);
-    const positions = await rows<{ id: string; name: string }>(tx, sql`select id, name from positions order by name`);
+    const departments = await rows<{ id: number; name: string }>(tx, sql`select id, name from departments order by name`);
+    const positions = await rows<{ id: number; name: string }>(tx, sql`select id, name from positions order by name`);
     return { list, departments, positions };
   });
 

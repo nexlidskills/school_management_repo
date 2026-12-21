@@ -12,7 +12,7 @@ import { AcademicsTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Subjects" };
 
-type Subject = { id: string; name: string; code: string; status: string; classes: number };
+type Subject = { id: number; name: string; code: string; status: string; classes: number };
 
 export default async function SubjectsPage({ searchParams }: PageProps<"/academics/subjects">) {
   const me = await requireSchoolUser("academics.manage");
@@ -22,10 +22,10 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/academi
     const { list, chosen } = await chosenSession(tx, sp.session);
     const subjects = await rows<Subject>(tx, sql`
       select s.id, s.name, s.code, s.status,
-        (select count(*)::int from class_subjects cs where cs.subject_id = s.id and cs.session_id = ${chosen?.id ?? null}::uuid) as classes
+        (select count(*)::int from class_subjects cs where cs.subject_id = s.id and cs.session_id = ${chosen?.id ?? null}::bigint) as classes
       from subjects s order by s.status, s.name`);
-    const classes = await rows<{ id: string; name: string }>(tx, sql`select id, name from classes where status = 'active' order by sort_order, name`);
-    const offered = chosen ? await rows<{ class_id: string; subject_id: string; is_core: boolean }>(tx, sql`
+    const classes = await rows<{ id: number; name: string }>(tx, sql`select id, name from classes where status = 'active' order by sort_order, name`);
+    const offered = chosen ? await rows<{ class_id: number; subject_id: number; is_core: boolean }>(tx, sql`
       select class_id, subject_id, is_core from class_subjects where session_id = ${chosen.id}`) : [];
     return { sessions: list, session: chosen, subjects, classes, offered };
   });

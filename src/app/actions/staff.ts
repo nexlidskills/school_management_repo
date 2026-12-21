@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { zId } from "@/lib/ids";
 import { sql } from "drizzle-orm";
 import { withContext, one, type Tx } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -13,7 +14,7 @@ import { provisionMember } from "@/lib/provision";
 import { ROLE_LABELS } from "@/lib/permissions";
 import type { FormState } from "./auth";
 
-const id = z.string().uuid();
+const id = zId();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
 const txt = (max: number) => z.string().trim().max(max).optional().default("");
 const optDay = z.union([day, z.literal("")]).optional().transform((v) => v || null);
@@ -23,7 +24,7 @@ async function manager() {
   return requireSchoolUser("staff.manage");
 }
 
-async function run(me: SchoolUser, staffId: string | null, fn: (tx: Tx, ip: string | null) => Promise<FormState>, duplicate?: string): Promise<FormState> {
+async function run(me: SchoolUser, staffId: number | null, fn: (tx: Tx, ip: string | null) => Promise<FormState>, duplicate?: string): Promise<FormState> {
   if (!(await hasFeature(me, "academics"))) return { error: "Your school's plan does not include this feature." };
   const ip = await requestIp();
   try {
@@ -78,7 +79,7 @@ export async function createStaff(_: FormState, form: FormData): Promise<FormSta
   return run(me, null, async (tx, ip): Promise<FormState> => {
     const staffNo = d.staff_no || (await one<{ n: string }>(tx, sql`select app.next_number('staff', 0) as n`))!.n;
     const name = [d.title, d.first_name, d.last_name].filter(Boolean).join(" ");
-    let userId: string | null = null;
+    let userId: number | null = null;
     let secret: string | undefined;
     let note = "";
     if (d.login_role) {
@@ -89,7 +90,7 @@ export async function createStaff(_: FormState, form: FormData): Promise<FormSta
         ? ` They can sign in as ${ROLE_LABELS[d.login_role].toLowerCase()} with ${c.email ?? formatPhone(c.phone)} and the temporary password below.`
         : ` Their existing Termly account was linked as ${ROLE_LABELS[d.login_role].toLowerCase()}.`;
     }
-    const s = await one<{ id: string }>(tx, sql`
+    const s = await one<{ id: number }>(tx, sql`
       insert into staff(school_id, staff_no, user_id, title, first_name, last_name, other_names, gender, date_of_birth, phone, email,
         address, qualification, department_id, position_id, employment_type, employed_on)
       values (${me.membership.schoolId}, ${staffNo}, ${userId}, ${d.title}, ${d.first_name}, ${d.last_name}, ${d.other_names}, ${d.gender},
@@ -147,7 +148,7 @@ export async function setStaffStatus(_: FormState, form: FormData): Promise<Form
   const d = p.data;
   if (d.status === "exited" && (!d.exited_on || d.exit_reason.length < 3)) return { error: "Give the leaving date and the reason." };
   return run(me, d.staff_id, async (tx, ip) => {
-    const s = await one<{ name: string; user_id: string | null; old: string }>(tx, sql`
+    const s = await one<{ name: string; user_id: number | null; old: string }>(tx, sql`
       select first_name || ' ' || last_name as name, user_id, status as old from staff where id = ${d.staff_id}`);
     if (!s) return { error: "Staff record not found." };
     if (s.user_id === me.userId && d.status === "exited") return { error: "You cannot record yourself as having left." };
@@ -176,7 +177,7 @@ export async function giveStaffLogin(_: FormState, form: FormData): Promise<Form
   if (!p.success) return { error: "Choose a role." };
   const d = p.data;
   return run(me, d.staff_id, async (tx, ip) => {
-    const s = await one<{ name: string; email: string | null; phone: string | null; user_id: string | null; status: string }>(tx, sql`
+    const s = await one<{ name: string; email: string | null; phone: string | null; user_id: number | null; status: string }>(tx, sql`
       select concat_ws(' ', nullif(title, ''), first_name, last_name) as name, email::text, phone, user_id, status from staff where id = ${d.staff_id}`);
     if (!s) return { error: "Staff record not found." };
     if (s.status === "exited") return { error: "This person has left the school." };
@@ -206,7 +207,7 @@ export async function addDepartmentOrPosition(_: FormState, form: FormData): Pro
   const { kind, name } = p.data;
   return run(me, null, async (tx, ip) => {
     const table = kind === "department" ? sql`departments` : sql`positions`;
-    const r = await one<{ id: string }>(tx, sql`insert into ${table}(school_id, name) values (${me.membership.schoolId}, ${name}) returning id`);
+    const r = await one<{ id: number }>(tx, sql`insert into ${table}(school_id, name) values (${me.membership.schoolId}, ${name}) returning id`);
     await audit(tx, me, {
       schoolId: me.membership.schoolId, action: `${kind}.created`, entityType: kind, entityId: r!.id, summary: `Added ${kind} ${name}`, ip,
     });

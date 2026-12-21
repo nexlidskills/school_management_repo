@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { zId } from "@/lib/ids";
+import { createUser } from "@/lib/provision";
 import { and, eq, sql } from "drizzle-orm";
 import { withContext, pgErrorCode } from "@/lib/db";
 import { memberships, schools, users } from "@/lib/db/schema";
@@ -38,15 +39,12 @@ export async function addSchoolUser(_: FormState, form: FormData): Promise<FormS
   const ip = await requestIp();
   try {
     return await withContext(contextOf(me), async (tx) => {
-      const found = await tx.execute<{ id: string | null }>(sql`select app.find_user_for_linking(${email}, ${phone}) as id`);
+      const found = await tx.execute<{ id: number | null }>(sql`select app.find_user_for_linking(${email}, ${phone}) as id`);
       let userId = found.rows[0]?.id ?? null;
       let secret: string | undefined;
       if (!userId) {
-        userId = randomUUID();
         secret = temporaryPassword();
-        await tx.insert(users).values({
-          id: userId, fullName: p.data.fullName, email, phone, passwordHash: await hashPassword(secret), mustChangePassword: true,
-        });
+        userId = await createUser(tx, { fullName: p.data.fullName, email, phone, password: secret });
       }
       await tx.insert(memberships).values({
         schoolId: me.membership.schoolId, userId, role, title: p.data.title ?? "", createdBy: me.userId,
@@ -70,7 +68,7 @@ export async function addSchoolUser(_: FormState, form: FormData): Promise<FormS
 /** Disables or re-enables a person's access to the current school. */
 export async function setMembershipStatus(form: FormData) {
   const me = await requireSchoolUser("users.manage");
-  const id = z.string().uuid().parse(form.get("membershipId"));
+  const id = zId().parse(form.get("membershipId"));
   const status = z.enum(["active", "disabled"]).parse(form.get("status"));
   if (id === me.membership.id) throw new Error("You cannot disable your own access.");
   await withContext(contextOf(me), async (tx) => {
@@ -94,7 +92,7 @@ export async function setMembershipStatus(form: FormData) {
 /** Issues a temporary password. Only possible for people who belong to this school alone. */
 export async function resetUserPassword(_: FormState, form: FormData): Promise<FormState> {
   const me = await requireSchoolUser("users.manage");
-  const userId = z.string().uuid().parse(form.get("userId"));
+  const userId = zId().parse(form.get("userId"));
   if (userId === me.userId) return { error: "Use “Password” at the top of the page to change your own password." };
   const secret = temporaryPassword();
   const hash = await hashPassword(secret);

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
 import { requireSchoolUser, contextOf } from "@/lib/auth/session";
 import { withContext, one, rows } from "@/lib/db";
+import { parseId } from "@/lib/ids";
 import { requireFeature } from "@/lib/guards";
 import { arms as loadArms, currentSession } from "@/lib/academics-data";
 import { roleCan } from "@/lib/permissions";
@@ -22,17 +23,17 @@ import {
 export const metadata: Metadata = { title: "Student" };
 
 type Student = {
-  id: string; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
+  id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
   admitted_on: string; state_of_origin: string; lga: string; nationality: string; religion: string; blood_group: string | null;
   genotype: string | null; medical_notes: string; address: string; status: string; status_changed_on: string | null;
-  family_id: string | null; family: string | null; has_photo: boolean;
+  family_id: number | null; family: string | null; has_photo: boolean;
 };
 
 const STATUS_CHIP: Record<string, string> = { active: "active", transferred: "off", withdrawn: "removed", graduated: "add-on" };
 
 export default async function StudentPage({ params }: PageProps<"/students/[id]">) {
-  const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const id = parseId((await params).id);
+  if (!id) notFound();
   const me = await requireSchoolUser("students.view");
   await requireFeature(me, "academics");
   const canManage = roleCan(me.membership.role, "students.manage");
@@ -42,31 +43,31 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
       select s.*, f.name as family, exists (select 1 from student_photos p where p.student_id = s.id) as has_photo
       from students s left join families f on f.id = s.family_id where s.id = ${id}`);
     if (!s) return null;
-    const enrollments = await rows<{ id: string; session: string; arm: string; starts_on: string; ends_on: string | null; status: string; note: string; class_teacher: string | null }>(tx, sql`
+    const enrollments = await rows<{ id: number; session: string; arm: string; starts_on: string; ends_on: string | null; status: string; note: string; class_teacher: string | null }>(tx, sql`
       select e.id, x.name as session, c.name || ' ' || a.name as arm, e.starts_on, e.ends_on, e.status, e.note,
         (select d.display_name from class_teacher_assignments ct join app.staff_directory() d on d.staff_id = ct.staff_id
           where ct.class_arm_id = e.class_arm_id and ct.session_id = e.session_id) as class_teacher
       from enrollments e join academic_sessions x on x.id = e.session_id
       join class_arms a on a.id = e.class_arm_id join classes c on c.id = a.class_id
       where e.student_id = ${id} order by e.starts_on desc, e.created_at desc`);
-    const guardians = await rows<{ id: string; full_name: string; phone: string | null; email: string | null; occupation: string; relationship: string; is_primary: boolean; can_pick_up: boolean; has_login: boolean }>(tx, sql`
+    const guardians = await rows<{ id: number; full_name: string; phone: string | null; email: string | null; occupation: string; relationship: string; is_primary: boolean; can_pick_up: boolean; has_login: boolean }>(tx, sql`
       select g.id, g.full_name, g.phone, g.email::text, g.occupation, sg.relationship, sg.is_primary, sg.can_pick_up, g.user_id is not null as has_login
       from student_guardians sg join guardians g on g.id = sg.guardian_id where sg.student_id = ${id} order by sg.is_primary desc, g.full_name`);
-    const contacts = await rows<{ id: string; full_name: string; relationship: string; phone: string }>(tx, sql`
+    const contacts = await rows<{ id: number; full_name: string; relationship: string; phone: string }>(tx, sql`
       select id, full_name, relationship, phone from emergency_contacts where student_id = ${id} order by priority, created_at`);
-    const previous = await rows<{ id: string; school_name: string; last_class: string; left_on: string | null; reason: string }>(tx, sql`
+    const previous = await rows<{ id: number; school_name: string; last_class: string; left_on: string | null; reason: string }>(tx, sql`
       select id, school_name, last_class, left_on, reason from previous_schools where student_id = ${id} order by left_on desc nulls last`);
     const history = await rows<{ id: number; from_status: string | null; to_status: string; effective_on: string; reason: string; destination_school: string; recorded_by_name: string; created_at: string }>(tx, sql`
       select id, from_status, to_status, effective_on, reason, destination_school, recorded_by_name, created_at
       from student_status_history where student_id = ${id} order by created_at desc`);
-    const siblings = s.family_id ? await rows<{ id: string; first_name: string; middle_name: string; last_name: string; status: string; arm: string | null }>(tx, sql`
+    const siblings = s.family_id ? await rows<{ id: number; first_name: string; middle_name: string; last_name: string; status: string; arm: string | null }>(tx, sql`
       select s.id, s.first_name, s.middle_name, s.last_name, s.status, c.name || ' ' || a.name as arm
       from students s left join enrollments e on e.student_id = s.id and e.status = 'active'
       left join class_arms a on a.id = e.class_arm_id left join classes c on c.id = a.class_id
       where s.family_id = ${s.family_id} and s.id <> ${id} order by s.date_of_birth`) : [];
     const session = await currentSession(tx);
     const arms = canManage ? await loadArms(tx, session?.id) : [];
-    const allGuardians = canManage ? await rows<{ id: string; full_name: string }>(tx, sql`
+    const allGuardians = canManage ? await rows<{ id: number; full_name: string }>(tx, sql`
       select id, full_name from guardians where id not in (select guardian_id from student_guardians where student_id = ${id}) order by full_name`) : [];
     return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians };
   });

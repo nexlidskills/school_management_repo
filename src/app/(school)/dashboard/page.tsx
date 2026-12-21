@@ -22,7 +22,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   const data = await withContext(contextOf(me), async (tx) => {
     const [school] = await tx
       .select({ name: schools.name, status: schools.status, plan: plans.name, ends: schools.subscriptionEndsOn })
-      .from(schools).innerJoin(plans, eq(plans.key, schools.planKey));
+      .from(schools).innerJoin(plans, eq(plans.id, schools.planId));
     const counts = await tx
       .select({ role: memberships.role, n: sql<number>`count(*)::int` })
       .from(memberships).where(eq(memberships.status, "active")).groupBy(memberships.role);
@@ -40,7 +40,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     const staffCount = academics && role === "school_admin"
       ? (await rows<{ n: number }>(tx, sql`select count(*)::int n from staff where status <> 'exited'`))[0].n : 0;
     // Teachers: the arms they teach this session (Row-Level Security limits the students counted).
-    const myClasses = academics && role === "teacher" ? await rows<{ arm_id: string; arm: string; role: string; students: number }>(tx, sql`
+    const myClasses = academics && role === "teacher" ? await rows<{ arm_id: number; arm: string; role: string; students: number }>(tx, sql`
       with mine as (
         select ct.class_arm_id, 'Class teacher' as role, ct.session_id from class_teacher_assignments ct where ct.staff_id = app.current_staff_id()
         union all
@@ -52,7 +52,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       join class_arms a on a.id = m.class_arm_id join classes c on c.id = a.class_id
       group by m.class_arm_id, c.name, a.name, c.sort_order order by c.sort_order, a.name`) : [];
     // Parents: their own children (Row-Level Security returns no one else).
-    const children = academics && role === "parent" ? await rows<{ id: string; first_name: string; middle_name: string; last_name: string; admission_no: string; arm: string | null; status: string }>(tx, sql`
+    const children = academics && role === "parent" ? await rows<{ id: number; first_name: string; middle_name: string; last_name: string; admission_no: string; arm: string | null; status: string }>(tx, sql`
       select s.id, s.first_name, s.middle_name, s.last_name, s.admission_no, s.status, c.name || ' ' || a.name as arm
       from students s left join enrollments e on e.student_id = s.id and e.status = 'active'
       left join class_arms a on a.id = e.class_arm_id left join classes c on c.id = a.class_id

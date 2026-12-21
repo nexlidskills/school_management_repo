@@ -15,7 +15,7 @@ const LEVELS: Record<string, string> = {
 export default async function SchoolSettings() {
   const me = await requireSchoolUser("school.edit");
   const [s] = await withContext(contextOf(me), (tx) =>
-    tx.select({ school: schools, planName: plans.name }).from(schools).innerJoin(plans, eq(plans.key, schools.planKey))
+    tx.select({ school: schools, planName: plans.name }).from(schools).innerJoin(plans, eq(plans.id, schools.planId))
       .where(eq(schools.id, me.membership.schoolId)),
   );
   return (

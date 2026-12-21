@@ -11,16 +11,16 @@ const COOKIE = "termly_session";
 const TTL_HOURS = 12;
 
 export type Membership = {
-  id: string;
-  schoolId: string;
+  id: number;
+  schoolId: number;
   schoolName: string;
   role: SchoolRole;
   title: string;
 };
 
 export type CurrentUser = {
-  sessionId: string;
-  userId: string;
+  sessionId: number;
+  userId: number;
   fullName: string;
   email: string | null;
   phone: string | null;
@@ -38,7 +38,7 @@ export async function requestIp(): Promise<string | null> {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
-export async function createSession(userId: string, membershipId: string | null) {
+export async function createSession(userId: number, membershipId: number | null) {
   const token = randomBytes(32).toString("base64url");
   const h = await headers();
   await pool.query("select app.session_create($1, $2, $3, $4, $5, $6)", [
@@ -59,7 +59,7 @@ async function currentTokenHash(): Promise<Buffer | null> {
   return token ? hashToken(token) : null;
 }
 
-export async function switchMembership(membershipId: string): Promise<boolean> {
+export async function switchMembership(membershipId: number): Promise<boolean> {
   const h = await currentTokenHash();
   if (!h) return false;
   const r = await pool.query<{ ok: boolean }>("select app.session_set_membership($1, $2) as ok", [h, membershipId]);
@@ -126,7 +126,7 @@ export async function requirePlatformAdmin(): Promise<CurrentUser> {
 }
 
 /** Features enabled for a school (plan plus per-school overrides). */
-export const getSchoolFeatures = cache(async (schoolId: string): Promise<Set<FeatureKey>> => {
+export const getSchoolFeatures = cache(async (schoolId: number): Promise<Set<FeatureKey>> => {
   const r = await pool.query<{ f: FeatureKey }>("select app.school_features($1) as f", [schoolId]);
   return new Set(r.rows.map((x) => x.f));
 });

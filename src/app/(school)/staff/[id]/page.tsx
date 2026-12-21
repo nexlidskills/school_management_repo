@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
 import { requireSchoolUser, contextOf } from "@/lib/auth/session";
 import { withContext, one, rows } from "@/lib/db";
+import { parseId } from "@/lib/ids";
 import { requireFeature } from "@/lib/guards";
 import { formatPhone } from "@/lib/identifiers";
 import { ROLE_LABELS, type SchoolRole } from "@/lib/permissions";
@@ -15,9 +16,9 @@ import { giveStaffLogin, setStaffStatus, updateStaff } from "@/app/actions/staff
 export const metadata: Metadata = { title: "Staff member" };
 
 type Staff = {
-  id: string; staff_no: string; user_id: string | null; title: string; first_name: string; last_name: string; other_names: string;
+  id: number; staff_no: string; user_id: number | null; title: string; first_name: string; last_name: string; other_names: string;
   gender: string | null; date_of_birth: string | null; phone: string | null; email: string | null; address: string; qualification: string;
-  department_id: string | null; position_id: string | null; employment_type: string; employed_on: string | null; status: string;
+  department_id: number | null; position_id: number | null; employment_type: string; employed_on: string | null; status: string;
   exited_on: string | null; exit_reason: string; department: string | null; position: string | null;
 };
 
@@ -27,8 +28,8 @@ const EVENT_LABELS: Record<string, string> = {
 };
 
 export default async function StaffMemberPage({ params }: PageProps<"/staff/[id]">) {
-  const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const id = parseId((await params).id);
+  if (!id) notFound();
   const me = await requireSchoolUser("staff.manage");
   await requireFeature(me, "academics");
   const data = await withContext(contextOf(me), async (tx) => {
@@ -51,15 +52,15 @@ export default async function StaffMemberPage({ params }: PageProps<"/staff/[id]
     const history = await rows<{ id: number; event: string; details: Record<string, string | null>; effective_on: string; created_at: string; by: string | null }>(tx, sql`
       select h.id, h.event, h.details, h.effective_on, h.created_at, u.full_name as by
       from staff_employment_history h left join users u on u.id = h.recorded_by where h.staff_id = ${id} order by h.id desc`);
-    const departments = await rows<{ id: string; name: string }>(tx, sql`select id, name from departments order by name`);
-    const positions = await rows<{ id: string; name: string }>(tx, sql`select id, name from positions order by name`);
+    const departments = await rows<{ id: number; name: string }>(tx, sql`select id, name from departments order by name`);
+    const positions = await rows<{ id: number; name: string }>(tx, sql`select id, name from positions order by name`);
     return { s, roles, teaching, history, departments, positions };
   });
   if (!data) notFound();
   const { s } = data;
   const name = staffName(s);
-  const lookup = (kind: "department" | "position", v: string | null | undefined) =>
-    (kind === "department" ? data.departments : data.positions).find((x) => x.id === v)?.name ?? "none";
+  const lookup = (kind: "department" | "position", v: number | string | null | undefined) =>
+    (kind === "department" ? data.departments : data.positions).find((x) => v != null && x.id === Number(v))?.name ?? "none";
 
   return (
     <>

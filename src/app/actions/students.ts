@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseId, zId } from "@/lib/ids";
 import { sql } from "drizzle-orm";
 import { withContext, one, type Tx } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -13,7 +14,7 @@ import { provisionMember } from "@/lib/provision";
 import { BLOOD_GROUPS, GENOTYPES, RELATIONSHIPS, studentName } from "@/lib/school";
 import type { FormState } from "./auth";
 
-const id = z.string().uuid();
+const id = zId();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter a valid date");
 const txt = (max: number) => z.string().trim().max(max).optional().default("");
 const opt = <T extends z.ZodTypeAny>(s: T) => z.union([s, z.literal("")]).optional().transform((v) => (v ? v : null));
@@ -22,7 +23,7 @@ async function manager() {
   return requireSchoolUser("students.manage");
 }
 
-async function run(me: SchoolUser, studentId: string | null, fn: (tx: Tx, ip: string | null) => Promise<FormState>, duplicate?: string): Promise<FormState> {
+async function run(me: SchoolUser, studentId: number | null, fn: (tx: Tx, ip: string | null) => Promise<FormState>, duplicate?: string): Promise<FormState> {
   if (!(await hasFeature(me, "academics"))) return { error: "Your school's plan does not include this feature." };
   const ip = await requestIp();
   try {
@@ -35,7 +36,7 @@ async function run(me: SchoolUser, studentId: string | null, fn: (tx: Tx, ip: st
   }
 }
 
-async function nameOf(tx: Tx, studentId: string) {
+async function nameOf(tx: Tx, studentId: number) {
   const s = await one<{ first_name: string; middle_name: string; last_name: string; admission_no: string }>(tx,
     sql`select first_name, middle_name, last_name, admission_no from students where id = ${studentId}`);
   return s ? `${studentName(s)} (${s.admission_no})` : "a student";
@@ -72,9 +73,9 @@ const Bio = z.object({
 const Admission = Bio.extend({
   admitted_on: day,
   admission_no: txt(30),
-  arm_id: z.string().uuid("Choose the class"),
+  arm_id: zId("Choose the class"),
   guardian_mode: z.enum(["new", "existing"]),
-  existing_guardian_id: z.string().optional().default(""),
+  existing_guardian_id: z.string().optional().default("").transform(parseId),
   guardian_name: txt(120),
   guardian_relationship: z.enum(RELATIONSHIPS).optional().default("guardian"),
   guardian_phone: txt(40),
@@ -102,14 +103,14 @@ export async function admitStudent(_: FormState, form: FormData): Promise<FormSt
     const c = contact(d.guardian_email, d.guardian_phone);
     if (c.error) return { fieldErrors: { guardian_phone: c.error } };
     guardian = c;
-  } else if (!id.safeParse(d.existing_guardian_id).success) {
+  } else if (!d.existing_guardian_id) {
     return { fieldErrors: { existing_guardian_id: "Choose the existing parent or guardian." } };
   }
   const ecPhone = d.ec_phone ? normalizePhone(d.ec_phone) : null;
   if (d.ec_phone && !ecPhone) return { fieldErrors: { ec_phone: "Enter a valid emergency contact phone number." } };
 
   return run(me, null, async (tx, ip): Promise<FormState> => {
-    const session = await one<{ id: string; name: string }>(tx, sql`select id, name from academic_sessions where status = 'active'`);
+    const session = await one<{ id: number; name: string }>(tx, sql`select id, name from academic_sessions where status = 'active'`);
     if (!session) return { error: "Set the current term (Classes and subjects → Sessions and terms) before admitting students." };
     const arm = await one<{ label: string }>(tx, sql`
       select c.name || ' ' || a.name as label from class_arms a join classes c on c.id = a.class_id
@@ -120,28 +121,28 @@ export async function admitStudent(_: FormState, form: FormData): Promise<FormSt
       (await one<{ n: string }>(tx, sql`select app.next_number('admission', ${Number(d.admitted_on.slice(0, 4))}) as n`))!.n;
 
     // Family and guardian
-    let familyId: string;
-    let guardianId: string;
+    let familyId: number;
+    let guardianId: number;
     let relationship: string = d.guardian_relationship;
     if (d.guardian_mode === "existing") {
-      const g = await one<{ id: string; family_id: string | null; full_name: string }>(tx,
+      const g = await one<{ id: number; family_id: number | null; full_name: string }>(tx,
         sql`select id, family_id, full_name from guardians where id = ${d.existing_guardian_id}`);
       if (!g) return { fieldErrors: { existing_guardian_id: "That parent or guardian was not found." } };
       guardianId = g.id;
-      familyId = g.family_id ?? (await one<{ id: string }>(tx, sql`
+      familyId = g.family_id ?? (await one<{ id: number }>(tx, sql`
         insert into families(school_id, name, address) values (${me.membership.schoolId}, ${`${d.last_name} family`}, ${d.address}) returning id`))!.id;
       if (!g.family_id) await tx.execute(sql`update guardians set family_id = ${familyId} where id = ${g.id}`);
     } else {
-      familyId = (await one<{ id: string }>(tx, sql`
+      familyId = (await one<{ id: number }>(tx, sql`
         insert into families(school_id, name, address) values (${me.membership.schoolId}, ${`${d.last_name} family`}, ${d.address}) returning id`))!.id;
-      guardianId = (await one<{ id: string }>(tx, sql`
+      guardianId = (await one<{ id: number }>(tx, sql`
         insert into guardians(school_id, family_id, full_name, phone, email, occupation, address)
         values (${me.membership.schoolId}, ${familyId}, ${d.guardian_name}, ${guardian.phone}, ${guardian.email}, ${d.guardian_occupation}, ${d.address})
         returning id`))!.id;
     }
     if (d.guardian_mode === "existing") relationship = d.guardian_relationship;
 
-    const s = await one<{ id: string }>(tx, sql`
+    const s = await one<{ id: number }>(tx, sql`
       insert into students(school_id, admission_no, first_name, middle_name, last_name, gender, date_of_birth, admitted_on,
         family_id, state_of_origin, lga, nationality, religion, blood_group, genotype, medical_notes, address)
       values (${me.membership.schoolId}, ${admissionNo}, ${d.first_name}, ${d.middle_name}, ${d.last_name}, ${d.gender},
@@ -181,8 +182,8 @@ export async function admitStudent(_: FormState, form: FormData): Promise<FormSt
 }
 
 /** Gives a guardian a parent-portal login (new or linked) and records it. */
-async function grantPortal(tx: Tx, me: SchoolUser, guardianId: string): Promise<{ secret?: string; note: string }> {
-  const g = await one<{ full_name: string; email: string | null; phone: string | null; user_id: string | null }>(tx,
+async function grantPortal(tx: Tx, me: SchoolUser, guardianId: number): Promise<{ secret?: string; note: string }> {
+  const g = await one<{ full_name: string; email: string | null; phone: string | null; user_id: number | null }>(tx,
     sql`select full_name, email::text, phone, user_id from guardians where id = ${guardianId}`);
   if (!g) throw Object.assign(new Error("Guardian not found"), { code: "P0002" });
   if (g.user_id) return { note: ` ${g.full_name} already has parent-portal access.` };
@@ -258,7 +259,7 @@ export async function uploadPhoto(_: FormState, form: FormData): Promise<FormSta
 const GuardianLink = z.object({
   student_id: id,
   mode: z.enum(["new", "existing"]),
-  guardian_id: z.string().optional().default(""),
+  guardian_id: z.string().optional().default("").transform(parseId),
   full_name: txt(120),
   phone: txt(40),
   email: txt(120),
@@ -279,17 +280,17 @@ export async function addGuardian(_: FormState, form: FormData): Promise<FormSta
     const r = contact(d.email, d.phone);
     if (r.error) return { error: r.error };
     c = r;
-  } else if (!id.safeParse(d.guardian_id).success) return { error: "Choose the parent or guardian." };
+  } else if (!d.guardian_id) return { error: "Choose the parent or guardian." };
 
   return run(me, d.student_id, async (tx, ip) => {
-    const st = await one<{ family_id: string | null; address: string; last_name: string }>(tx, sql`select family_id, address, last_name from students where id = ${d.student_id}`);
+    const st = await one<{ family_id: number | null; address: string; last_name: string }>(tx, sql`select family_id, address, last_name from students where id = ${d.student_id}`);
     if (!st) return { error: "Student not found." };
     let familyId = st.family_id;
     if (!familyId) {
-      familyId = (await one<{ id: string }>(tx, sql`insert into families(school_id, name, address) values (${me.membership.schoolId}, ${`${st.last_name} family`}, ${st.address}) returning id`))!.id;
+      familyId = (await one<{ id: number }>(tx, sql`insert into families(school_id, name, address) values (${me.membership.schoolId}, ${`${st.last_name} family`}, ${st.address}) returning id`))!.id;
       await tx.execute(sql`update students set family_id = ${familyId} where id = ${d.student_id}`);
     }
-    const guardianId = d.mode === "existing" ? d.guardian_id : (await one<{ id: string }>(tx, sql`
+    const guardianId = d.mode === "existing" && d.guardian_id ? d.guardian_id : (await one<{ id: number }>(tx, sql`
       insert into guardians(school_id, family_id, full_name, phone, email, occupation, address)
       values (${me.membership.schoolId}, ${familyId}, ${d.full_name}, ${c.phone}, ${c.email}, ${d.occupation}, ${st.address}) returning id`))!.id;
     if (d.is_primary) await tx.execute(sql`update student_guardians set is_primary = false where student_id = ${d.student_id}`);
@@ -333,8 +334,8 @@ export async function unlinkGuardian(_: FormState, form: FormData): Promise<Form
 export async function givePortalAccess(_: FormState, form: FormData): Promise<FormState> {
   const me = await manager();
   const guardianId = id.parse(form.get("guardian_id"));
-  const studentId = z.string().optional().parse(form.get("student_id") ?? undefined);
-  return run(me, studentId ?? null, async (tx) => {
+  const studentId = parseId(form.get("student_id"));
+  return run(me, studentId, async (tx) => {
     const r = await grantPortal(tx, me, guardianId);
     return { ok: r.note.trim(), secret: r.secret };
   }, "This person already has a parent account here.");
@@ -409,7 +410,7 @@ export async function removePreviousSchool(_: FormState, form: FormData): Promis
 // ---------------------------------------------------------------------------
 // Class placement and status
 // ---------------------------------------------------------------------------
-const Place = z.object({ student_id: id, arm_id: z.string().uuid("Choose the class"), on: day, note: txt(200) });
+const Place = z.object({ student_id: id, arm_id: zId("Choose the class"), on: day, note: txt(200) });
 
 /** Moves a student to another arm (or places an unplaced student) in the current session. */
 export async function placeStudent(_: FormState, form: FormData): Promise<FormState> {
@@ -420,9 +421,9 @@ export async function placeStudent(_: FormState, form: FormData): Promise<FormSt
   return run(me, d.student_id, async (tx, ip) => {
     const st = await one<{ status: string }>(tx, sql`select status from students where id = ${d.student_id}`);
     if (st?.status !== "active") return { error: "Only active students can be placed in a class. Re-admit the student first." };
-    const session = await one<{ id: string; name: string }>(tx, sql`select id, name from academic_sessions where status = 'active'`);
+    const session = await one<{ id: number; name: string }>(tx, sql`select id, name from academic_sessions where status = 'active'`);
     if (!session) return { error: "There is no current session. Set the current term first." };
-    const cur = await one<{ id: string; class_arm_id: string; starts_on: string; session_id: string }>(tx, sql`
+    const cur = await one<{ id: number; class_arm_id: number; starts_on: string; session_id: number }>(tx, sql`
       select id, class_arm_id, starts_on, session_id from enrollments where student_id = ${d.student_id} and status = 'active'`);
     if (cur?.class_arm_id === d.arm_id && cur.session_id === session.id) return { error: "The student is already in that class." };
     if (cur && d.on < cur.starts_on) return { error: `The date must be on or after ${cur.starts_on}, when the current placement began.` };
@@ -470,7 +471,7 @@ export async function changeStudentStatus(_: FormState, form: FormData): Promise
   });
 }
 
-const Readmit = z.object({ student_id: id, arm_id: z.string().uuid("Choose the class"), on: day, reason: z.string().trim().min(3, "Give the reason").max(300) });
+const Readmit = z.object({ student_id: id, arm_id: zId("Choose the class"), on: day, reason: z.string().trim().min(3, "Give the reason").max(300) });
 
 export async function readmitStudent(_: FormState, form: FormData): Promise<FormState> {
   const me = await manager();
@@ -478,7 +479,7 @@ export async function readmitStudent(_: FormState, form: FormData): Promise<Form
   if (!p.success) return zodErrors(p.error.issues);
   const d = p.data;
   return run(me, d.student_id, async (tx, ip) => {
-    const session = await one<{ id: string; name: string }>(tx, sql`select id, name from academic_sessions where status = 'active'`);
+    const session = await one<{ id: number; name: string }>(tx, sql`select id, name from academic_sessions where status = 'active'`);
     if (!session) return { error: "There is no current session. Set the current term first." };
     await tx.execute(sql`select app.change_student_status(${d.student_id}, 'active', ${d.on}, ${d.reason}, '')`);
     await tx.execute(sql`insert into enrollments(school_id, student_id, session_id, class_arm_id, starts_on, note, created_by)
