@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 export function PageHeader({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
   return (
@@ -106,4 +107,45 @@ export function formatDateTime(d: Date | string | null | undefined): string {
 export function formatDate(d: Date | string | null | undefined): string {
   if (!d) return "—";
   return new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" }).format(new Date(d));
+}
+
+export function TextArea({ label, name, defaultValue, required, rows = 3, hint }: {
+  label: string; name: string; defaultValue?: string | null; required?: boolean; rows?: number; hint?: string;
+}) {
+  const id = `f-${name}`;
+  return (
+    <div className="sm:col-span-2">
+      <label htmlFor={id} className="label">{label}{required ? "" : " (optional)"}</label>
+      <textarea id={id} name={name} defaultValue={defaultValue ?? ""} required={required} rows={rows} className="input min-h-0 py-2" />
+      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function Check({ label, name, defaultChecked, value = "on" }: { label: string; name: string; defaultChecked?: boolean; value?: string }) {
+  return (
+    <label className="flex min-h-[42px] items-center gap-2 text-sm">
+      <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="size-4 accent-[#0b5d63]" />
+      {label}
+    </label>
+  );
+}
+
+/** Tabs that link between the pages of one module. */
+export function Tabs({ items, current }: { items: { href: string; label: string }[]; current: string }) {
+  return (
+    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-rule">
+      {items.map((t) => (
+        <Link key={t.href} href={t.href} aria-current={t.href === current ? "page" : undefined}
+          className={`-mb-px flex-none whitespace-nowrap border-b-[3px] px-3 py-2 text-sm font-semibold ${
+            t.href === current ? "border-teal text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="py-3 text-muted">{children}</p>;
 }

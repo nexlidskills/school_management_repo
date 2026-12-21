@@ -1,6 +1,6 @@
 /**
- * Demo data for Phase 0: plans, feature switches, a platform administrator and
- * three schools. Runs as the OWNER role.
+ * Demo data: plans, feature switches, a platform administrator, three schools
+ * and (scripts/seed-academics.ts) classes, staff, families and students. Runs as the OWNER role.
  *
  *   npm run db:seed
  *
@@ -10,6 +10,7 @@
 import { Client } from "pg";
 import { hash } from "@node-rs/argon2";
 import { randomUUID } from "node:crypto";
+import { seedAcademics } from "./seed-academics";
 
 export const DEMO_PASSWORD = "Termly2026!";
 
@@ -93,7 +94,7 @@ export async function seed(connectionString: string, log = console.log) {
       return sid;
     }
 
-    await school({
+    const gms = await school({
       name: "Greenfield Model Schools", code: "GMS", levels: ["nursery", "primary", "junior_secondary", "senior_secondary"],
       plan: "premium", status: "active", city: "Ikeja", state: "Lagos", address: "14 Adeola Crescent",
       phone: "0801 555 0142", email: "info@greenfield.example", motto: "Knowledge, character, service", ends: "2027-09-15",
@@ -127,6 +128,8 @@ export async function seed(connectionString: string, log = console.log) {
       phone: "0813 555 0190", email: "admin@stbridgets.example", motto: "Faith and learning", ends: "2026-11-30",
       people: [{ name: "Mrs. Chinwe Obi", email: "head@stbridgets.example", role: "school_admin", title: "Head teacher" }],
     });
+
+    await seedAcademics(c, { GMS: gms, CVA: cva }, userIds);
 
     await c.query("commit");
     log("Demo data created. Password for every demo account: " + DEMO_PASSWORD);

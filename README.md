@@ -4,9 +4,11 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phase 0 (foundation) is complete.** Phase 0 covers sign-in, roles, school isolation, plans
-> and feature switches, the activity log and the platform admin area. The school modules (students,
-> attendance, results, fees and the rest) arrive in the phases listed under [Roadmap](#roadmap).
+> **Status: Phases 0 and 1 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
+> terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
+> and admissions. Attendance, results, fees and the rest arrive in the phases listed under
+> [Roadmap](#roadmap).
 
 ## Demo accounts
 
@@ -18,11 +20,15 @@ schools are fictional.
 | Platform administrator | `platform@termly.example` | All schools, plans, feature switches, suspending a school |
 | Principal, Greenfield (Premium plan) | `principal@greenfield.example` | Full school administration |
 | Bursar, Greenfield | `bursar@greenfield.example` | Finance-only menu |
-| Teachers, Greenfield | `ngozi.okafor@greenfield.example`, `tunde.bakare@greenfield.example` | Teacher menu |
+| Teachers, Greenfield | `ngozi.okafor@greenfield.example`, `tunde.bakare@greenfield.example` | Teacher menu; each sees only the students of the arms they teach |
 | Parent, Greenfield | `0803 555 0111` (phone) or `eze.family@example.com` | Signing in with a phone number |
 | Parent at **two** schools | `adeyemi.family@example.com` | One login, chooses a school, sees each one separately |
 | Principal, Crestview (Starter plan plus Fees add-on) | `head@crestview.example` | Fewer features on a smaller plan |
 | Head teacher, St. Bridget's (suspended) | `head@stbridgets.example` | Sign-in refused while the school is suspended |
+
+Greenfield's demo data has sessions 2025/2026 (closed) and 2026/2027 (first term current), 14 classes
+from Nursery 1 to SS 3, 26 subjects, 8 staff, 13 families and 34 students (one withdrawn, one
+graduated). Crestview has 3 students, one of them the second child of the shared Adeyemi parent.
 
 ## Running it locally
 
@@ -74,18 +80,32 @@ Other commands:
    - A school can only reset passwords for people who belong to that school alone.
    - The activity log cannot be edited, deleted or truncated.
 5. **Feature switches.** `app.school_has_feature()` combines the plan with per-school overrides. Menus
-   hide modules a school lacks. `app.enforce_feature()` triggers will make the database refuse writes to
-   those modules as each module is built.
-6. **Sign-in.**
+   hide modules a school lacks, and `app.enforce_feature()` triggers make the database refuse new rows in
+   a module the school's plan lacks.
+6. **Records can only point inside their own school.** Every reference between school records is a
+   composite foreign key `(school_id, id)`, so a Greenfield enrolment can never name a Crestview class.
+7. **Who sees which student** (`app.can_see_student()`):
+   - administrators and bursars see every student of their school;
+   - teachers see only students actively enrolled in an arm they teach this session, as class teacher
+     or subject teacher;
+   - parents see only their own children.
+   Guardians, families, photos, contacts, enrolments and status history follow the same rule. Staff
+   records are visible only to administrators, and each staff member sees their own.
+8. **History is kept.** Students, enrolments, families, guardians and staff cannot be deleted by the app.
+   A student's status changes only through `app.change_student_status()`, which closes the enrolment and
+   writes an unchangeable history row. Staff changes are written to employment history by a trigger.
+   Past enrolments cannot be edited.
+9. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts` proves these rules against a real database: cross-school reads and
-writes, forged contexts, suspended schools, plan changes, feature switches, activity-log tampering,
-session hijacking and lockout.
+`tests/tenant-isolation.test.ts` and `tests/academics.test.ts` prove these rules against a real database:
+cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
+activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
+session, one current term, admission numbering, protected history and one active enrolment per student.
 
 ## Deploying (outline)
 
@@ -108,7 +128,9 @@ src/lib/db/                  connection, per-request context, Drizzle table defi
 src/lib/auth/                passwords and sessions
 src/lib/permissions.ts       roles and permissions
 src/lib/features.ts          modules and the feature each needs
-src/app/(school)/            the school app: dashboard, users and roles, settings, activity log
+src/app/(school)/            the school app: dashboard, students, classes and subjects, staff,
+                             users and roles, settings, activity log
+src/app/actions/             server actions (every one checks permission, feature and audits)
 src/app/platform/            platform administration
 tests/                       database security tests
 ```
@@ -118,7 +140,7 @@ tests/                       database security tests
 | Phase | Scope |
 |---|---|
 | **0 (done)** | Foundation: schools, plans, feature switches, users and roles, sign-in, isolation, activity log, platform admin |
-| 1 | Sessions and terms, classes and arms, subjects, staff records, students, guardians and families, admissions |
+| **1 (done)** | Sessions and terms, classes and arms, subjects, teacher assignments, staff records, students, guardians and families, admissions, transfers and withdrawals |
 | 2 | Attendance |
 | 3 | Assessment setup, score entry, result approval, report cards (PDF) |
 | 4 | Fees, invoices, payments, receipts, reversals, statements |

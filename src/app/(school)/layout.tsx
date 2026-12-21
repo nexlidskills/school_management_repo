@@ -1,6 +1,6 @@
 import { requireSchoolUser, getSchoolFeatures } from "@/lib/auth/session";
 import { pool } from "@/lib/db";
-import { MODULES, canUseModule } from "@/lib/features";
+import { MODULES, canUseModule, moduleHref } from "@/lib/features";
 import { ROLE_LABELS, roleCan } from "@/lib/permissions";
 import { Shell } from "@/components/shell";
 import type { NavItem } from "@/components/nav-links";
@@ -15,7 +15,7 @@ export default async function SchoolLayout({ children }: LayoutProps<"/">) {
   for (const m of MODULES) {
     if (!canUseModule(m, (p) => roleCan(role, p))) continue;
     if (m.feature && !features.has(m.feature)) continue; // switched off for this school
-    nav.push({ href: `/m/${m.slug}`, label: m.label, muted: true });
+    nav.push({ href: moduleHref(m), label: m.label, muted: !m.href });
   }
   if (roleCan(role, "users.manage")) nav.push({ href: "/settings/users", label: "Users and roles" });
   if (roleCan(role, "school.edit")) nav.push({ href: "/settings/school", label: "School settings" });

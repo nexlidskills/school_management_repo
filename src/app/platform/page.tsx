@@ -38,7 +38,7 @@ export default async function PlatformHome() {
         <Stat value={rows.reduce((a, r) => a + r.staff, 0)} label="Staff accounts" />
         <Stat value={rows.reduce((a, r) => a + r.parents, 0)} label="Parent accounts" />
       </StatRow>
-      <div className="tbl-wrap">
+      <div className="tbl-wrap max-w-full overflow-x-auto">
         <table className="tbl">
           <thead><tr><th>School</th><th>Location</th><th>Plan</th><th>Subscription ends</th><th className="text-right">Staff</th><th className="text-right">Parents</th><th>Status</th></tr></thead>
           <tbody>

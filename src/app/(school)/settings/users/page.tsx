@@ -37,7 +37,7 @@ export default async function UsersPage() {
         return (
           <Section key={role} title={`${ROLE_LABELS[role]}s`} aside={<span className="text-sm text-muted">{list.length}</span>}>
             {list.length === 0 ? <p className="text-muted">Nobody yet.</p> : (
-              <div className="tbl-wrap">
+              <div className="tbl-wrap max-w-full overflow-x-auto">
                 <table className="tbl">
                   <thead><tr><th>Name</th><th>Signs in with</th><th>Last sign-in</th><th>Status</th><th /></tr></thead>
                   <tbody>

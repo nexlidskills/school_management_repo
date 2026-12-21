@@ -8,7 +8,7 @@ type Row = {
 export function ActivityTable({ rows, showSchool = false }: { rows: Row[]; showSchool?: boolean }) {
   if (!rows.length) return <p className="text-muted">No activity recorded yet.</p>;
   return (
-    <div className="tbl-wrap">
+    <div className="tbl-wrap max-w-full overflow-x-auto">
       <table className="tbl">
         <thead>
           <tr><th>When</th>{showSchool ? <th>School</th> : null}<th>Who</th><th>What happened</th><th>Details</th></tr>

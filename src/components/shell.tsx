@@ -10,8 +10,8 @@ export function Shell({
   switchHref?: string; children: ReactNode;
 }) {
   return (
-    <div className="grid min-h-screen md:grid-cols-[236px_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-10 flex items-center gap-2 bg-side px-3 py-2 text-white md:h-screen md:flex-col md:items-stretch md:overflow-y-auto md:py-5">
+    <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] md:grid-cols-[236px_minmax(0,1fr)]">
+      <aside className="sticky top-0 z-10 flex min-w-0 items-center gap-2 bg-side px-3 py-2 text-white md:h-screen md:flex-col md:items-stretch md:overflow-y-auto md:py-5">
         <Link href="/" className="hidden px-2.5 pb-4 md:block">
           <span className="block font-serif text-2xl font-bold">Termly</span>
           <span className="mt-1 block text-[13px] opacity-80">{brandSub}</span>

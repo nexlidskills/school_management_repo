@@ -60,7 +60,7 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
 
       <Section title="Features for this school">
         <p className="mb-3 text-sm text-muted">Each feature follows the plan unless you switch it on or off for this school. The database enforces the result.</p>
-        <div className="tbl-wrap">
+        <div className="tbl-wrap max-w-full overflow-x-auto">
           <table className="tbl">
             <thead><tr><th>Feature</th><th>On the plan?</th><th>Result</th><th>Change</th></tr></thead>
             <tbody>

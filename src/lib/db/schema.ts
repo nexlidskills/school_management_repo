@@ -1,5 +1,6 @@
 /**
- * Drizzle table definitions used for typed queries.
+ * Drizzle table definitions used for typed queries of the Phase 0 tables. Later
+ * tables are queried with SQL through rows()/one() in src/lib/db/index.ts.
  * The source of truth for the database is db/migrations/*.sql (tables, Row-Level
  * Security, triggers and functions). Keep this file in step with them.
  */
