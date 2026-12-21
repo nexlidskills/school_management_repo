@@ -7,6 +7,7 @@ import { activeTerm, attendancePercent, flagPercent, latestSchoolDay, myArms, st
 import { Percent } from "../attendance/tabs";
 import { BATCH_STATUS } from "@/lib/results";
 import { naira } from "@/lib/money";
+import { inbox } from "@/lib/messaging";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -104,7 +105,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       select student_id, sum(total_kobo)::bigint as billed, sum(paid_kobo)::bigint as paid,
              (array_agg(id order by issued_on desc, id desc))[1] as latest
       from invoices where status = 'issued' group by student_id`) : [];
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances };
+    // Announcements: the latest unread ones addressed to this person.
+    const notices = enabled.has("messaging") && roleCan(role, "announcements.view") ? await inbox(tx, { unreadOnly: true, limit: 3 }) : [];
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -122,6 +125,19 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       {sp.nofeature ? <Notice tone="warn">That part of Termly is not included in your school&apos;s plan. Contact the Termly team to add it.</Notice> : null}
       {data.school.status === "trial" ? (
         <Notice tone="warn">This school is on a trial of the {data.school.plan} plan{data.school.ends ? ` until ${formatDate(data.school.ends)}` : ""}.</Notice>
+      ) : null}
+
+      {data.notices.length ? (
+        <Section title="New announcements" aside={<Link href="/announcements" className="text-sm font-semibold text-teal underline">All announcements</Link>}>
+          <ul>
+            {data.notices.map((n) => (
+              <li key={n.id} className="border-b border-rule py-2.5">
+                <Link href={`/announcements/${n.id}`} className="font-bold underline">{n.title}</Link>
+                <br /><span className="text-sm text-muted">{n.published_by_name} · {formatDateTime(n.published_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
       ) : null}
 
       {data.term ? (
@@ -230,7 +246,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             <ul>
               {data.children.map((c) => (
                 <li key={c.id} className="border-b border-rule py-2.5">
-                  <b>{studentName(c)}</b> · {c.arm ?? "not in a class"}<br /><span className="text-sm text-muted">{c.admission_no}</span>
+                  {enabled.has("parent_portal")
+                    ? <Link href={`/children/${c.id}`} className="font-bold underline">{studentName(c)}</Link>
+                    : <b>{studentName(c)}</b>} · {c.arm ?? "not in a class"}<br /><span className="text-sm text-muted">{c.admission_no}</span>
                   {(() => {
                     const a = data.att?.summaries.find((x) => x.student_id === c.id);
                     if (!data.att || !a) return null;

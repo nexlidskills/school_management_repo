@@ -4,7 +4,7 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 to 4 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 5 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
@@ -12,7 +12,9 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > the approval workflow (subject teacher, class teacher, principal, published) and report cards with PDF
 > download. Phase 4 adds fees: fee items and per-term schedules, optional fees, discounts approved by an
 > administrator, bills, payments with gap-free receipts, family payments and credit, two-person reversals,
-> statements and PDF bills, receipts and statements. The rest arrives in the phases listed under
+> statements and PDF bills, receipts and statements. Phase 5 adds the parent portal (each child's attendance,
+> report cards, fees and announcements) and announcements to everyone, all parents, all staff, chosen classes
+> or chosen students, with read tracking and honest delivery records. The rest arrives in the phases listed under
 > [Roadmap](#roadmap).
 
 ## Demo accounts
@@ -53,6 +55,12 @@ Nwachukwu families have part-paid, and the Musa family has paid nothing yet. The
 dishonoured and reversed. A cash payment the bursar entered twice for the Etim family is waiting for the principal
 to approve its reversal, and a staff-child exemption for Kelechi Okonkwo is waiting for approval. Second-term fees
 are set but no second-term bills are issued, so "Issue bills" can be tried. Crestview has its own bills and one payment.
+
+Announcements: Greenfield has four published notices (second-term resumption to everyone by in-app and SMS, a PTA
+meeting for all parents by email, a JSS 1 A excursion from the class teacher Mrs. Ngozi Okafor, and a staff meeting)
+and one draft. No messaging provider is connected, so every SMS and email shows as "not sent", with the reason.
+Parents open **My children** for each child's attendance, report cards, fees and latest announcements. Crestview's
+Starter plan has no announcements.
 
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
@@ -165,18 +173,28 @@ Other commands:
       record, marked reversed, and the bills it paid become owing again;
     - bursars and administrators see every account; parents see only their own children's bills, payments and
       statements; teachers see nothing financial; every change is in the activity log.
-13. **Sign-in.**
+13. **Announcements** (`db/migrations/0006_messaging.sql`):
+    - administrators announce to anyone; a class teacher only to the parents of their own classes this session;
+      bursars and parents cannot send;
+    - recipients are worked out when it is published, so each person sees only notices addressed to them
+      (parents: school-wide, all-parent and their own children's classes); parents never see other recipients;
+    - no email, SMS or WhatsApp provider is connected yet: each such delivery is recorded as "not configured"
+      (or "no address") and is never shown as sent. The app's database role cannot add or change delivery
+      records or connect a provider, and "sent" is only possible with a provider's message id;
+    - a published notice cannot be edited or deleted, only withdrawn with a reason, which hides it from
+      recipients and keeps the record; people can only change the read mark of their own notifications.
+14. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` and `tests/finance.test.ts` (98 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts` and `tests/messaging.test.ts` (112 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
-the attendance, results and fees rules above.
+the attendance, results, fees and announcement rules above.
 
 ## Deploying (outline)
 
@@ -215,7 +233,7 @@ tests/                       database security tests
 | **2 (done)** | Attendance: class registers, staff attendance, holidays, summaries, low-attendance flag |
 | **3 (done)** | Assessment setup, score entry, result approval, report cards (PDF), nursery skills reports |
 | **4 (done)** | Fees, bills, payments, receipts, discounts, credit, reversals, statements (PDF) |
-| 5 | Parent portal and announcements |
+| **5 (done)** | Parent portal and announcements (in-app; email, SMS and WhatsApp providers to connect later) |
 | 6 | Staff payroll and expenses |
 | 7 | Promotion and moving to a new session |
 | 8 | Reports and dashboards |

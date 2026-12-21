@@ -33,7 +33,9 @@ export type Permission =
   | "payments.reverse.approve"
   | "expenses.manage"
   | "staff.manage"
+  | "announcements.view"
   | "announcements.publish"
+  | "announcements.class"
   | "reports.academic"
   | "reports.financial"
   | "children.view";
@@ -42,7 +44,7 @@ const ALL_SCHOOL: Permission[] = [
   "dashboard.view", "school.edit", "users.view", "users.manage", "audit.view",
   "students.view", "students.manage", "academics.manage", "attendance.record", "attendance.view",
   "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage", "finance.approve",
-  "payments.reverse.request", "payments.reverse.approve", "expenses.manage", "staff.manage", "announcements.publish",
+  "payments.reverse.request", "payments.reverse.approve", "expenses.manage", "staff.manage", "announcements.view", "announcements.publish",
   "reports.academic", "reports.financial",
 ];
 
@@ -50,10 +52,11 @@ export const ROLE_PERMISSIONS: Record<SchoolRole, Permission[]> = {
   school_admin: ALL_SCHOOL,
   bursar: [
     "dashboard.view", "students.view", "finance.view", "finance.manage",
-    "payments.reverse.request", "expenses.manage", "reports.financial",
+    "payments.reverse.request", "expenses.manage", "reports.financial", "announcements.view",
   ],
-  teacher: ["dashboard.view", "students.view", "attendance.record", "attendance.view", "scores.enter", "results.review", "reports.academic"],
-  parent: ["dashboard.view", "children.view"],
+  teacher: ["dashboard.view", "students.view", "attendance.record", "attendance.view", "scores.enter", "results.review", "reports.academic",
+    "announcements.view", "announcements.class"],
+  parent: ["dashboard.view", "children.view", "announcements.view"],
 };
 
 export function roleCan(role: SchoolRole | null | undefined, p: Permission): boolean {
