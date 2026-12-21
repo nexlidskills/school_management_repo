@@ -5,6 +5,7 @@ import { rows } from "@/lib/db";
 import { currentTerm } from "@/lib/academics-data";
 import { activeTerm, attendancePercent, flagPercent, latestSchoolDay, myArms, studentSummaries } from "@/lib/attendance";
 import { Percent } from "../attendance/tabs";
+import { BATCH_STATUS } from "@/lib/results";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -75,7 +76,21 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       const mine = regs.filter((r) => arms.some((a) => a.id === r.class_arm_id));
       return { day, flag, summaries, arms, taken: mine.map((r) => r.class_arm_id), absent: mine.reduce((n, r) => n + r.absent, 0) };
     })() : null;
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att };
+    // Results: report cards for parents; the approval queue for the principal; work waiting for teachers.
+    const results = enabled.has("results") && role !== "bursar";
+    const cards = results && role === "parent" ? await rows<{ id: number; student_id: number; term: string; label: string }>(tx, sql`
+      select rc.id, rc.student_id, t.name || ', ' || s.name as term, v.snapshot -> 'class' ->> 'name' as label
+      from report_cards rc join terms t on t.id = rc.term_id join academic_sessions s on s.id = t.session_id
+      join report_card_versions v on v.report_card_id = rc.id and v.version = rc.latest_version
+      order by t.starts_on desc`) : [];
+    const resultQueue = results && role !== "parent" ? await rows<{ status: string; n: number }>(tx, sql`
+      select b.status, count(*)::int as n from class_result_batches b join terms t on t.id = b.term_id
+      where t.status = 'active' group by b.status`) : [];
+    const sheetQueue = results && role === "teacher" ? (await rows<{ to_review: number; returned: number }>(tx, sql`
+      select count(*) filter (where sh.status = 'submitted' and app.is_class_teacher_for(sh.class_arm_id, sh.term_id))::int as to_review,
+             count(*) filter (where sh.status = 'returned' and app.is_subject_teacher_for(sh.class_arm_id, sh.term_id, sh.subject_id))::int as returned
+      from score_sheets sh join terms t on t.id = sh.term_id where t.status = 'active'`))[0] : null;
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -159,8 +174,24 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </Section>
       ) : null}
 
+      {role !== "parent" && enabled.has("results") && (data.resultQueue.length || data.sheetQueue?.to_review || data.sheetQueue?.returned) ? (
+        <Section title="Results this term" aside={<Link href="/results" className="text-sm text-teal underline">Open results</Link>}>
+          {role === "school_admin" && data.resultQueue.some((q) => q.status === "submitted") ? (
+            <Notice tone="warn">{data.resultQueue.find((q) => q.status === "submitted")!.n} class(es) waiting for your approval. <Link href="/results/approvals" className="underline">Review</Link></Notice>
+          ) : null}
+          {data.sheetQueue?.to_review ? <Notice tone="warn">{data.sheetQueue.to_review} subject score sheet(s) waiting for your review as class teacher.</Notice> : null}
+          {data.sheetQueue?.returned ? <Notice tone="error">{data.sheetQueue.returned} of your score sheet(s) were returned for correction.</Notice> : null}
+          {data.resultQueue.length ? (
+            <p className="text-sm text-muted">{["in_progress", "submitted", "approved", "published"].map((k) => {
+              const q = data.resultQueue.find((x) => x.status === k);
+              return q ? `${q.n} ${BATCH_STATUS[k].label.toLowerCase()}` : null;
+            }).filter(Boolean).join(" · ")}</p>
+          ) : null}
+        </Section>
+      ) : null}
+
       {role === "parent" && enabled.has("academics") ? (
-        <Section title="My children">
+        <Section title="My children" aside={<span id="children" />}>
           {data.children.length === 0 ? <p className="text-muted">No children are linked to your account at this school yet. Please contact the school.</p> : (
             <ul>
               {data.children.map((c) => (
@@ -175,11 +206,18 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                       </p>
                     );
                   })()}
+                  {data.cards.filter((r) => r.student_id === c.id).length ? (
+                    <p className="mt-1 flex flex-wrap gap-x-3 text-sm">Report cards:
+                      {data.cards.filter((r) => r.student_id === c.id).map((r) => (
+                        <Link key={r.id} href={`/results/report/${r.id}`} className="text-teal underline">{r.term} ({r.label})</Link>
+                      ))}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-2 text-sm text-muted">Results and fees for each child will appear here as those parts of Termly are switched on.</p>
+          <p className="mt-2 text-sm text-muted">Report cards appear here once the school publishes them. Fees will appear when that part of Termly is switched on.</p>
         </Section>
       ) : null}
 

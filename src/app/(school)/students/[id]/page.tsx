@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { attendancePercent, flagPercent, type Counts } from "@/lib/attendance";
 import { MarkChip, Percent } from "../../attendance/tabs";
+import { studentReportCards } from "@/lib/results";
 import { withContext, one, rows } from "@/lib/db";
 import { parseId } from "@/lib/ids";
 import { requireFeature } from "@/lib/guards";
@@ -40,6 +41,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
   await requireFeature(me, "academics");
   const canManage = roleCan(me.membership.role, "students.manage");
   const showAttendance = roleCan(me.membership.role, "attendance.view") && (await getSchoolFeatures(me.membership.schoolId)).has("attendance");
+  const showResults = roleCan(me.membership.role, "scores.enter") && (await getSchoolFeatures(me.membership.schoolId)).has("results");
 
   const data = await withContext(contextOf(me), async (tx) => {
     const s = await one<Student>(tx, sql`
@@ -87,7 +89,9 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
       where r.student_id = ${id} and g.term_id = ${attendance[0].term_id} and r.status <> 'present'
       order by g.taken_on desc`) : [];
     const flag = showAttendance ? await flagPercent(tx) : 75;
-    return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians, attendance, missed, flag };
+    // Published report cards this person may see (Row-Level Security: administrators and the class teacher).
+    const cards = showResults ? await studentReportCards(tx, id) : [];
+    return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians, attendance, missed, flag, cards };
   });
   if (!data) notFound();
   const { s } = data;
@@ -281,6 +285,25 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
                 </ul>
               )}
             </>
+          )}
+        </Section>
+      ) : null}
+
+      {showResults ? (
+        <Section title="Report cards">
+          {data.cards.length === 0 ? <Empty>No published report cards that you can see.</Empty> : (
+            <ul>
+              {data.cards.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-rule py-2 text-sm">
+                  <span><b>{c.term_name}, {c.session}</b> · {c.label}{c.latest_version > 1 ? ` · version ${c.latest_version}` : ""}
+                    {c.withdrawn ? <span className="chip chip-bad ml-2">Withdrawn (results reopened)</span> : null}</span>
+                  <span className="flex gap-2">
+                    <Link href={`/results/report/${c.id}`} className="btn btn-ghost btn-sm">View</Link>
+                    <a href={`/results/report/${c.id}/pdf`} className="btn btn-ghost btn-sm">PDF</a>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </Section>
       ) : null}

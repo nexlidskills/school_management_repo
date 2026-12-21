@@ -4,11 +4,13 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0, 1 and 2 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 3 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
-> and a low-attendance flag. Results, fees and the rest arrive in the phases listed under
+> and a low-attendance flag. Phase 3 adds results: assessment schemes and grading scales, score entry,
+> the approval workflow (subject teacher, class teacher, principal, published) and report cards with PDF
+> download. Fees and the rest arrive in the phases listed under
 > [Roadmap](#roadmap).
 
 ## Demo accounts
@@ -35,6 +37,13 @@ Greenfield also has a full first term of attendance (64 school days, with Indepe
 break as holidays) and staff attendance. Tobi Adewale (61%) and Ifeoma Nwachukwu (66%) are below the 75%
 flag. On the last day, 18 Dec 2026, the registers of SS 2 A and Primary 4 A were not taken: Tunde Bakare,
 Primary 4 A's class teacher, can take his.
+
+Results: every Greenfield class has published third-term 2025/2026 report cards. In the current term the
+classes are at different stages so the whole workflow can be tried: Nursery 1 A is open, Nursery 2 A and
+Primary 4 A are published, Primary 5 A is approved (waiting to publish), SS 1 A is submitted to the
+principal, JSS 1 A has every subject accepted except Mathematics (submitted, waiting for the class teacher),
+and JSS 1 B has English half entered by Tunde Bakare with Mathematics not yet started. Nursery classes use a
+skills report instead of scores, and SS classes use the WAEC A1 to F9 scale with three CAs and a 70-mark exam.
 
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
@@ -124,18 +133,29 @@ Other commands:
     The visibility rules are worked out once per query rather than once per row, so they stay fast as
     years of marks build up.
     Attendance % = (present + late) ÷ (days marked − excused). Each school sets its own flag (default 75%).
-11. **Sign-in.**
+11. **Results** (`db/migrations/0004_results.sql`):
+    - assessment components (CA and exam) and grading scales are set by each school, never hardcoded,
+      and must add up to 100; when a term's results start, its scheme and scale are frozen for that term;
+    - subject teachers enter scores only for the subjects and arms they teach, within each component's
+      maximum, and only while the sheet is a draft or returned;
+    - every status change (submit, accept, return, approve, publish, reopen) is made by a database
+      function that checks the person's role; the app cannot write a status or a computed total directly;
+    - publishing stores each report card as a numbered version that can never be changed or deleted;
+      reopening results withdraws the cards and needs a reason, and republishing adds a new version;
+    - parents see only their own children's published, non-withdrawn cards; bursars see no results;
+    - every score change and workflow step is in the activity log and the class history.
+12. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts` and `tests/attendance.test.ts` (58 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts` and `tests/results.test.ts` (80 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
-the attendance rules above.
+the attendance and results rules above.
 
 ## Deploying (outline)
 
@@ -172,7 +192,7 @@ tests/                       database security tests
 | **0 (done)** | Foundation: schools, plans, feature switches, users and roles, sign-in, isolation, activity log, platform admin |
 | **1 (done)** | Sessions and terms, classes and arms, subjects, teacher assignments, staff records, students, guardians and families, admissions, transfers and withdrawals |
 | **2 (done)** | Attendance: class registers, staff attendance, holidays, summaries, low-attendance flag |
-| 3 | Assessment setup, score entry, result approval, report cards (PDF) |
+| **3 (done)** | Assessment setup, score entry, result approval, report cards (PDF), nursery skills reports |
 | 4 | Fees, invoices, payments, receipts, reversals, statements |
 | 5 | Parent portal and announcements |
 | 6 | Staff payroll and expenses |
