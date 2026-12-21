@@ -8,6 +8,7 @@ import { Percent } from "../attendance/tabs";
 import { BATCH_STATUS } from "@/lib/results";
 import { naira } from "@/lib/money";
 import { inbox } from "@/lib/messaging";
+import { monthLabel } from "@/lib/payroll";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -107,7 +108,18 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       from invoices where status = 'issued' group by student_id`) : [];
     // Announcements: the latest unread ones addressed to this person.
     const notices = enabled.has("messaging") && roleCan(role, "announcements.view") ? await inbox(tx, { unreadOnly: true, limit: 3 }) : [];
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices };
+    // Payroll and spending for the bursar and administrators; the latest own payslip for staff.
+    const payStaff = role === "school_admin" || role === "bursar";
+    const runs = enabled.has("hr_payroll") && payStaff ? await rows<{ id: number; period: string; status: string; net_kobo: number; prepared_by: number | null }>(tx, sql`
+      select id, period::text, status, net_kobo, prepared_by from payroll_runs where status in ('draft','approved') order by period`) : [];
+    const spend = enabled.has("expenses") && payStaff ? (await rows<{ spent: number; unpaid: number; unpaid_n: number }>(tx, sql`
+      select coalesce(sum(e.amount_kobo), 0)::bigint as spent,
+             coalesce(sum(e.amount_kobo) filter (where e.payment_status = 'unpaid'), 0)::bigint as unpaid,
+             count(*) filter (where e.payment_status = 'unpaid')::int as unpaid_n
+      from expenses e, terms t where t.status = 'active' and e.status = 'valid' and e.spent_on between t.starts_on and t.ends_on`))[0] : null;
+    const slip = enabled.has("hr_payroll") && roleCan(role, "payslips.own") ? (await rows<{ id: number; period: string; net_kobo: number }>(tx, sql`
+      select id, period::text, net_kobo from payslips where id = any (app.my_payslip_ids()) order by period desc limit 1`))[0] ?? null : null;
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -201,6 +213,26 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           </Section>
         );
       })() : null}
+
+      {data.runs.length || data.spend ? (
+        <Section title="Payroll and spending" aside={<span className="flex gap-3 text-sm">
+          {enabled.has("hr_payroll") ? <Link href="/payroll" className="text-teal underline">Payroll</Link> : null}
+          {data.spend ? <Link href="/expenses" className="text-teal underline">Expenses</Link> : null}</span>}>
+          {data.runs.map((r) => (
+            <Notice key={r.id} tone="warn">{monthLabel(r.period)} payroll ({naira(r.net_kobo)} net) is {r.status === "draft"
+              ? (role === "school_admin" && r.prepared_by !== me.userId ? "waiting for your approval" : "waiting for an administrator's approval")
+              : "approved and waiting to be marked paid"}. <Link href={`/payroll/runs/${r.id}`} className="underline">Open it</Link></Notice>
+          ))}
+          {data.spend ? (
+            <p className="text-sm"><b>{naira(data.spend.spent)}</b> spent this term{data.spend.unpaid_n ? <> · <b>{naira(data.spend.unpaid)}</b> owed to suppliers on {data.spend.unpaid_n} unpaid expense{data.spend.unpaid_n === 1 ? "" : "s"}</> : null}
+              {" · "}<Link href="/expenses/summary" className="text-teal underline">Income and expenditure</Link></p>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {data.slip ? (
+        <p className="mb-6 text-sm">Your latest payslip: <Link href={`/payslips/${data.slip.id}`} className="font-semibold text-teal underline">{monthLabel(data.slip.period)}, {naira(data.slip.net_kobo)} net</Link></p>
+      ) : null}
 
       {role === "teacher" ? (
         <Section title="My classes this session">

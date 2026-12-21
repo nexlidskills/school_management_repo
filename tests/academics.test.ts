@@ -122,7 +122,9 @@ describe("phase 1: role scoping inside a school", () => {
     await asApp(bursar(), S.GMS, async (c) => {
       expect((await c.query("select * from students")).rowCount).toBe(34);
       expect((await c.query("update students set last_name = 'X'")).rowCount).toBe(0);
-      expect((await c.query("select * from staff")).rowCount).toBe(1); // only their own record
+      // Greenfield has payroll, so the bursar reads staff records (Phase 6), but still cannot change them.
+      expect((await c.query("select * from staff")).rowCount).toBe(8);
+      expect((await c.query("update staff set last_name = 'X'")).rowCount).toBe(0);
     });
   });
 

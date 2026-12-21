@@ -14,6 +14,7 @@ import { seedAttendance } from "./seed-attendance";
 import { seedResults } from "./seed-results";
 import { seedFinance } from "./seed-finance";
 import { seedMessaging } from "./seed-messaging";
+import { seedPayroll } from "./seed-payroll";
 
 export const DEMO_PASSWORD = "Termly2026!";
 
@@ -145,6 +146,7 @@ export async function seed(connectionString: string, log = console.log) {
     await seedResults(c, gms, userIds);
     await seedFinance(c, { GMS: gms, CVA: cva }, userIds);
     await seedMessaging(c, gms, userIds);
+    await seedPayroll(c, gms, userIds);
 
     await c.query("commit");
     log("Demo data created. Password for every demo account: " + DEMO_PASSWORD);

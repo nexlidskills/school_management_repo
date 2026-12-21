@@ -4,7 +4,7 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 to 5 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 6 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
@@ -14,7 +14,10 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > administrator, bills, payments with gap-free receipts, family payments and credit, two-person reversals,
 > statements and PDF bills, receipts and statements. Phase 5 adds the parent portal (each child's attendance,
 > report cards, fees and announcements) and announcements to everyone, all parents, all staff, chosen classes
-> or chosen students, with read tracking and honest delivery records. The rest arrives in the phases listed under
+> or chosen students, with read tracking and honest delivery records. Phase 6 adds payroll (pay items, salary
+> structures, staff bank details, monthly payroll prepared by one person and approved by another, payslips with PDF,
+> a bank transfer list) and expenses (categories, numbered expenses, receipts, voiding, income and expenditure).
+> The rest arrives in the phases listed under
 > [Roadmap](#roadmap).
 
 ## Demo accounts
@@ -61,6 +64,13 @@ meeting for all parents by email, a JSS 1 A excursion from the class teacher Mrs
 and one draft. No messaging provider is connected, so every SMS and email shows as "not sent", with the reason.
 Parents open **My children** for each child's attendance, report cards, fees and latest announcements. Crestview's
 Starter plan has no announcements.
+
+Payroll and expenses: Greenfield's September, October and November 2026 payrolls are approved and paid; December's
+(₦2,060,300 net) was prepared by the bursar and is waiting for the principal's approval, so approving and paying it can
+be tried. Staff see their own payslips under **My payslips** once a payroll is approved. There are 18 numbered expenses
+this term, including the three salary payments, an unpaid ₦240,000 chair order and one voided duplicate; the September
+diesel has a receipt attached. **Expenses, Income and expenditure** compares fee income with spending. Crestview's plan
+has neither payroll nor expenses.
 
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
@@ -183,18 +193,27 @@ Other commands:
       records or connect a provider, and "sent" is only possible with a provider's message id;
     - a published notice cannot be edited or deleted, only withdrawn with a reason, which hides it from
       recipients and keeps the record; people can only change the read mark of their own notifications.
-14. **Sign-in.**
+14. **Payroll and expenses** (`db/migrations/0007_payroll_expenses.sql`):
+    - administrators and bursars manage pay setup, payroll and expenses; teachers and other staff see only their
+      own payslips, and only once the payroll is approved; parents see nothing; bursars cannot see results;
+    - a payroll is prepared by one person and approved by a different administrator; payslips are snapshots, so
+      later pay changes never alter them, and they can only be edited while the payroll is a draft;
+    - paying a payroll records one salary payment per payslip and one "Salaries" expense, in one transaction;
+      paid payrolls cannot be changed or cancelled;
+    - expense numbers are gap-free per school and year; an expense is never deleted or edited, only marked paid
+      once or voided by an administrator with a reason; receipts are checked for type and size and cannot be changed.
+15. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts` and `tests/messaging.test.ts` (112 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts` and `tests/payroll.test.ts` (125 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
-the attendance, results, fees and announcement rules above.
+the attendance, results, fees, announcement, payroll and expense rules above.
 
 ## Deploying (outline)
 
@@ -234,7 +253,7 @@ tests/                       database security tests
 | **3 (done)** | Assessment setup, score entry, result approval, report cards (PDF), nursery skills reports |
 | **4 (done)** | Fees, bills, payments, receipts, discounts, credit, reversals, statements (PDF) |
 | **5 (done)** | Parent portal and announcements (in-app; email, SMS and WhatsApp providers to connect later) |
-| 6 | Staff payroll and expenses |
+| **6 (done)** | Staff payroll, payslips (PDF), expenses, receipts, income and expenditure |
 | 7 | Promotion and moving to a new session |
 | 8 | Reports and dashboards |
 | 9 | Security review and launch preparation |

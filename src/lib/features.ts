@@ -34,8 +34,9 @@ export const MODULES: ModuleDef[] = [
   { slug: "fees", label: "Fees and payments", feature: "finance", permission: "finance.view", phase: 4, href: "/fees", blurb: "Fee setup, invoices, payments, receipts, reversals and statements." },
   { slug: "children", label: "My children", feature: "parent_portal", permission: "children.view", phase: 5, href: "/children", blurb: "Your children's results, attendance, fees and receipts." },
   { slug: "announcements", label: "Announcements", feature: "messaging", permission: "announcements.view", phase: 5, href: "/announcements", blurb: "School notices to parents, classes and staff, with read and delivery records." },
-  { slug: "payroll", label: "Payroll", feature: "hr_payroll", permission: "staff.manage", phase: 6, blurb: "Salary structures, payroll runs, payslips and salary payments." },
-  { slug: "expenses", label: "Expenses", feature: "expenses", permission: "expenses.manage", phase: 6, blurb: "School expenses and income and expenditure summaries." },
+  { slug: "payroll", label: "Payroll", feature: "hr_payroll", permission: "payroll.manage", phase: 6, href: "/payroll", blurb: "Salary structures, staff pay, monthly payroll, payslips and salary payments." },
+  { slug: "expenses", label: "Expenses", feature: "expenses", permission: "expenses.manage", phase: 6, href: "/expenses", blurb: "School expenses with receipts, and income and expenditure." },
+  { slug: "payslips", label: "My payslips", feature: "hr_payroll", permission: "payslips.own", phase: 6, href: "/payslips", blurb: "Your own payslips, once the school approves the payroll." },
   { slug: "reports", label: "Reports", feature: "reports", permission: "reports.academic", altPermission: "reports.financial", phase: 8, blurb: "Academic, financial and administrative reports with filters and export." },
 ];
 

@@ -44,12 +44,13 @@ export function Chip({ value, label }: { value: string; label?: string }) {
 }
 
 export function Field({
-  label, name, type = "text", defaultValue, required, placeholder, error, autoComplete, hint, inputMode,
+  label, name, type = "text", defaultValue, required, placeholder, error, autoComplete, hint, inputMode, id: idProp,
 }: {
   label: string; name: string; type?: string; defaultValue?: string | null; required?: boolean; placeholder?: string;
   error?: string; autoComplete?: string; hint?: string; inputMode?: "text" | "tel" | "email" | "numeric";
+  id?: string;   // when the same field name appears in several forms on one page
 }) {
-  const id = `f-${name}`;
+  const id = idProp ?? `f-${name}`;
   return (
     <div>
       <label htmlFor={id} className="label">{label}{required ? "" : " (optional)"}</label>
@@ -65,11 +66,12 @@ export function Field({
 }
 
 export function SelectField({
-  label, name, options, defaultValue, required = true, error,
+  label, name, options, defaultValue, required = true, error, id: idProp,
 }: {
   label: string; name: string; options: { value: string | number; label: string }[]; defaultValue?: string | number | null; required?: boolean; error?: string;
+  id?: string;
 }) {
-  const id = `f-${name}`;
+  const id = idProp ?? `f-${name}`;
   return (
     <div>
       <label htmlFor={id} className="label">{label}</label>

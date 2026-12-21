@@ -2,6 +2,7 @@ import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { METHOD_LABELS, nairaPlain as m } from "@/lib/money";
 import type { AllocationRow, InvoiceDetail, LineRow, PaymentRow, StatementLine, Account } from "@/lib/finance";
+import type { PayslipDetail, PayslipLine } from "@/lib/payroll";
 
 // The built-in PDF fonts have no naira sign, so amounts read "NGN 45,000.00".
 
@@ -153,6 +154,42 @@ export async function statementPdf(s: SchoolHeader, a: Account, lines: Statement
         </View>
         <Text style={st.muted}>Amounts in naira (NGN). A negative balance is credit in the family&apos;s favour. {bal > 0 ? `${m(bal)} is owed.` : bal < 0 ? `${m(-bal)} is held as credit.` : "The account is settled."}</Text>
         <Foot text={`${s.name} · Statement for ${a.name}.`} />
+      </Page>
+    </Document>,
+  );
+}
+
+export async function payslipPdf(s: SchoolHeader, p: PayslipDetail, lines: PayslipLine[], month: string) {
+  const earn = lines.filter((l) => l.kind === "earning");
+  const ded = lines.filter((l) => l.kind === "deduction");
+  const masked = p.account_number ? `******${p.account_number.slice(-4)}` : "—";
+  return renderToBuffer(
+    <Document title={`Payslip ${p.staff_no} ${month}`} author={s.name}>
+      <Page size="A5" style={st.page}>
+        <Head s={s} title="PAYSLIP" no={month} />
+        {p.run_status === "draft" ? <Text style={st.stamp}>DRAFT: not yet approved. Amounts may change.</Text> : null}
+        <Info items={[
+          ["Name", p.staff_name], ["Staff number", p.staff_no], ["Position", p.position || "—"],
+          ["Department", p.department || "—"], ["Grade", p.structure || "—"], ["Paid into", p.bank_name ? `${p.bank_name} ${masked}` : "—"],
+        ]} />
+        <View style={st.table}>
+          <Row header widths={[70, 30]} cells={["Earnings", "Amount"]} />
+          {earn.map((l) => <Row key={l.id} widths={[70, 30]} cells={[l.name, m(l.amount_kobo)]} />)}
+          <Row bold widths={[70, 30]} cells={["Gross pay", m(p.gross_kobo)]} />
+        </View>
+        {ded.length ? (
+          <View style={st.table}>
+            <Row header widths={[70, 30]} cells={["Deductions", "Amount"]} />
+            {ded.map((l) => <Row key={l.id} widths={[70, 30]} cells={[l.name, m(l.amount_kobo)]} />)}
+            <Row bold widths={[70, 30]} cells={["Total deductions", m(p.deductions_kobo)]} />
+          </View>
+        ) : null}
+        <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 10 }}>
+          <View><Text style={st.label}>Paid</Text><Text>{p.paid_on ? `${date(p.paid_on)}${p.pay_method ? `, ${METHOD_LABELS[p.pay_method] ?? p.pay_method}` : ""}` : "Not yet paid"}</Text></View>
+          <View><Text style={[st.label, { textAlign: "right" }]}>Net pay</Text><Text style={st.big}>{m(p.net_kobo)}</Text></View>
+        </View>
+        <Text style={st.muted}>Confidential. Questions about this payslip go to the bursar.</Text>
+        <Foot text={`${s.name} · Payslip ${p.staff_no}, ${month}.`} />
       </Page>
     </Document>,
   );
