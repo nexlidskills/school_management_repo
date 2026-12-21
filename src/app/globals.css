@@ -78,6 +78,8 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; line-height: 1.1;
 /* Tables */
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--rule); padding: 8px 10px; white-space: nowrap; }
+.tbl th.text-right { text-align: right; }
+.tbl th.text-center { text-align: center; }
 .tbl td { border-bottom: 1px solid var(--rule); padding: 10px; vertical-align: middle; }
 .tbl-wrap { overflow-x: auto; }
 

@@ -6,6 +6,7 @@ import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/sess
 import { attendancePercent, flagPercent, type Counts } from "@/lib/attendance";
 import { MarkChip, Percent } from "../../attendance/tabs";
 import { studentReportCards } from "@/lib/results";
+import { invoiceState, naira } from "@/lib/money";
 import { withContext, one, rows } from "@/lib/db";
 import { parseId } from "@/lib/ids";
 import { requireFeature } from "@/lib/guards";
@@ -42,6 +43,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
   const canManage = roleCan(me.membership.role, "students.manage");
   const showAttendance = roleCan(me.membership.role, "attendance.view") && (await getSchoolFeatures(me.membership.schoolId)).has("attendance");
   const showResults = roleCan(me.membership.role, "scores.enter") && (await getSchoolFeatures(me.membership.schoolId)).has("results");
+  const showFees = roleCan(me.membership.role, "finance.view") && (await getSchoolFeatures(me.membership.schoolId)).has("finance");
 
   const data = await withContext(contextOf(me), async (tx) => {
     const s = await one<Student>(tx, sql`
@@ -91,7 +93,10 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
     const flag = showAttendance ? await flagPercent(tx) : 75;
     // Published report cards this person may see (Row-Level Security: administrators and the class teacher).
     const cards = showResults ? await studentReportCards(tx, id) : [];
-    return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians, attendance, missed, flag, cards };
+    // This student's bills (finance staff only; Row-Level Security agrees).
+    const bills = showFees ? await rows<{ id: number; invoice_no: string; title: string; total_kobo: number; paid_kobo: number; status: string }>(tx, sql`
+      select id, invoice_no, title, total_kobo, paid_kobo, status from invoices where student_id = ${id} order by issued_on desc, id desc limit 6`) : [];
+    return { s, enrollments, guardians, contacts, previous, history, siblings, session, arms, allGuardians, attendance, missed, flag, cards, bills };
   });
   if (!data) notFound();
   const { s } = data;
@@ -303,6 +308,25 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
                   </span>
                 </li>
               ))}
+            </ul>
+          )}
+        </Section>
+      ) : null}
+
+      {showFees ? (
+        <Section title="Fees" aside={<Link href={`/fees/accounts/${s.id}`} className="text-sm text-teal underline">Account and statement</Link>}>
+          {data.bills.length === 0 ? <Empty>No bills issued yet.</Empty> : (
+            <ul>
+              {data.bills.map((b) => {
+                const st = invoiceState(b);
+                return (
+                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-rule py-2 text-sm">
+                    <span><Link href={`/fees/invoices/${b.id}`} className="font-semibold underline">{b.invoice_no}</Link> · {b.title}</span>
+                    <span>{b.status === "issued" && st.key !== "paid" ? <>{naira(Number(b.total_kobo) - Number(b.paid_kobo))} to pay of {naira(b.total_kobo)} </> : <>{naira(b.total_kobo)} </>}
+                      <span className={`chip ${st.chip}`}>{st.label}</span></span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Section>

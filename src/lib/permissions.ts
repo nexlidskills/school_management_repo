@@ -28,6 +28,7 @@ export type Permission =
   | "results.approve"
   | "finance.view"
   | "finance.manage"
+  | "finance.approve"
   | "payments.reverse.request"
   | "payments.reverse.approve"
   | "expenses.manage"
@@ -40,8 +41,8 @@ export type Permission =
 const ALL_SCHOOL: Permission[] = [
   "dashboard.view", "school.edit", "users.view", "users.manage", "audit.view",
   "students.view", "students.manage", "academics.manage", "attendance.record", "attendance.view",
-  "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage",
-  "payments.reverse.approve", "expenses.manage", "staff.manage", "announcements.publish",
+  "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage", "finance.approve",
+  "payments.reverse.request", "payments.reverse.approve", "expenses.manage", "staff.manage", "announcements.publish",
   "reports.academic", "reports.financial",
 ];
 

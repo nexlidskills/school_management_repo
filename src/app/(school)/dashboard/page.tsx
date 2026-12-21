@@ -6,6 +6,7 @@ import { currentTerm } from "@/lib/academics-data";
 import { activeTerm, attendancePercent, flagPercent, latestSchoolDay, myArms, studentSummaries } from "@/lib/attendance";
 import { Percent } from "../attendance/tabs";
 import { BATCH_STATUS } from "@/lib/results";
+import { naira } from "@/lib/money";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -90,7 +91,20 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       select count(*) filter (where sh.status = 'submitted' and app.is_class_teacher_for(sh.class_arm_id, sh.term_id))::int as to_review,
              count(*) filter (where sh.status = 'returned' and app.is_subject_teacher_for(sh.class_arm_id, sh.term_id, sh.subject_id))::int as returned
       from score_sheets sh join terms t on t.id = sh.term_id where t.status = 'active'`))[0] : null;
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue };
+    // Fees: the current term's totals for finance staff; each child's balance for parents.
+    const fin = enabled.has("finance") && (role === "school_admin" || role === "bursar") ? (await rows<{
+      billed: number; paid: number; bills: number; owing: number; today: number; pending_adj: number; pending_rev: number }>(tx, sql`
+      select coalesce(sum(i.total_kobo), 0)::bigint as billed, coalesce(sum(i.paid_kobo), 0)::bigint as paid, count(i.id)::int as bills,
+             count(i.id) filter (where i.paid_kobo < i.total_kobo)::int as owing,
+             (select coalesce(sum(amount_kobo), 0) from payments where status = 'valid' and received_on = app.lagos_today())::bigint as today,
+             (select count(*) from fee_adjustments where status = 'pending')::int as pending_adj,
+             (select count(*) from payment_reversals where status = 'pending')::int as pending_rev
+      from terms t left join invoices i on i.term_id = t.id and i.status = 'issued' where t.status = 'active'`))[0] : null;
+    const balances = enabled.has("finance") && role === "parent" ? await rows<{ student_id: number; billed: number; paid: number; latest: number | null }>(tx, sql`
+      select student_id, sum(total_kobo)::bigint as billed, sum(paid_kobo)::bigint as paid,
+             (array_agg(id order by issued_on desc, id desc))[1] as latest
+      from invoices where status = 'issued' group by student_id`) : [];
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -152,6 +166,26 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </StatRow>
       ) : null}
 
+      {data.fin ? (() => {
+        const f = data.fin;
+        const rate = Number(f.billed) ? Math.round((Number(f.paid) / Number(f.billed)) * 100) : null;
+        return (
+          <Section title="Fees this term" aside={<Link href="/fees" className="text-sm text-teal underline">Open fees</Link>}>
+            {role === "school_admin" && (f.pending_adj || f.pending_rev) ? (
+              <Notice tone="warn">Waiting for your approval: {[
+                f.pending_adj ? `${f.pending_adj} discount request${f.pending_adj === 1 ? "" : "s"}` : null,
+                f.pending_rev ? `${f.pending_rev} payment reversal${f.pending_rev === 1 ? "" : "s"}` : null,
+              ].filter(Boolean).join(" and ")}. <Link href={f.pending_adj ? "/fees/discounts" : "/fees/payments#reversals"} className="underline">Review</Link></Notice>
+            ) : null}
+            {f.bills ? (
+              <p className="text-sm">
+                <b>{naira(f.paid)}</b> paid of <b>{naira(f.billed)}</b> billed{rate != null ? ` (${rate}%)` : ""} · <b>{naira(Number(f.billed) - Number(f.paid))}</b> outstanding on {f.owing} bill{f.owing === 1 ? "" : "s"} · {naira(f.today)} received today
+              </p>
+            ) : <p className="text-sm text-muted">No bills issued for this term yet. <Link className="underline" href="/fees/setup#issue">Issue bills</Link></p>}
+          </Section>
+        );
+      })() : null}
+
       {role === "teacher" ? (
         <Section title="My classes this session">
           {data.myClasses.length === 0 ? <p className="text-muted">You have no classes assigned yet. Your school administrator assigns them.</p> : (
@@ -206,6 +240,18 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                       </p>
                     );
                   })()}
+                  {(() => {
+                    const b = data.balances.find((x) => x.student_id === c.id);
+                    if (!b) return null;
+                    const owed = Number(b.billed) - Number(b.paid);
+                    return (
+                      <p className="mt-1 text-sm">
+                        School fees: {owed > 0 ? <><b>{naira(owed)}</b> to pay</> : "fully paid"}
+                        {b.latest ? <> · <Link href={`/fees/invoices/${b.latest}`} className="text-teal underline">Latest bill</Link></> : null}
+                        {" · "}<Link href={`/fees/accounts/${c.id}`} className="text-teal underline">Statement</Link>
+                      </p>
+                    );
+                  })()}
                   {data.cards.filter((r) => r.student_id === c.id).length ? (
                     <p className="mt-1 flex flex-wrap gap-x-3 text-sm">Report cards:
                       {data.cards.filter((r) => r.student_id === c.id).map((r) => (
@@ -217,7 +263,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
               ))}
             </ul>
           )}
-          <p className="mt-2 text-sm text-muted">Report cards appear here once the school publishes them. Fees will appear when that part of Termly is switched on.</p>
+          <p className="mt-2 text-sm text-muted">Report cards appear here once the school publishes them. Fees show what is still to pay on the bills issued so far.</p>
         </Section>
       ) : null}
 

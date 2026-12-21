@@ -4,13 +4,15 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 to 3 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 4 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
 > and a low-attendance flag. Phase 3 adds results: assessment schemes and grading scales, score entry,
 > the approval workflow (subject teacher, class teacher, principal, published) and report cards with PDF
-> download. Fees and the rest arrive in the phases listed under
+> download. Phase 4 adds fees: fee items and per-term schedules, optional fees, discounts approved by an
+> administrator, bills, payments with gap-free receipts, family payments and credit, two-person reversals,
+> statements and PDF bills, receipts and statements. The rest arrives in the phases listed under
 > [Roadmap](#roadmap).
 
 ## Demo accounts
@@ -44,6 +46,13 @@ Primary 4 A are published, Primary 5 A is approved (waiting to publish), SS 1 A 
 principal, JSS 1 A has every subject accepted except Mathematics (submitted, waiting for the class teacher),
 and JSS 1 B has English half entered by Tunde Bakare with Mathematics not yet started. Nursery classes use a
 skills report instead of scores, and SS classes use the WAEC A1 to F9 scale with three CAs and a 70-mark exam.
+
+Fees: Greenfield's first-term bills were issued on 1 September 2026 (₦5.6m billed, ₦4.55m paid). The Eze family paid
+both children's bills in one payment, the Balogun family overpaid by ₦20,000 (kept as credit), the Lawal and
+Nwachukwu families have part-paid, and the Musa family has paid nothing yet. The Ibrahim family's cheque was
+dishonoured and reversed. A cash payment the bursar entered twice for the Etim family is waiting for the principal
+to approve its reversal, and a staff-child exemption for Kelechi Okonkwo is waiting for approval. Second-term fees
+are set but no second-term bills are issued, so "Issue bills" can be tried. Crestview has its own bills and one payment.
 
 **School ids.** Every table's primary key is an auto-numbered `id`, and every school record carries
 `school_id`, a foreign key to `schools.id`. The demo schools have fixed ids: **Greenfield = 1** (the
@@ -144,18 +153,30 @@ Other commands:
       reopening results withdraws the cards and needs a reason, and republishing adds a new version;
     - parents see only their own children's published, non-withdrawn cards; bursars see no results;
     - every score change and workflow step is in the activity log and the class history.
-12. **Sign-in.**
+12. **Fees** (`db/migrations/0005_finance.sql`):
+    - bills copy their lines when issued, so changing a fee later never changes a bill already sent;
+    - bills, lines, payments, allocations, discounts and reversals are written only by database functions
+      that check the person's role; nothing financial can be deleted or edited, by anyone, even the owner role;
+    - receipt and bill numbers are gap-free per school and year (a failed payment does not use up a number);
+    - a payment's allocations never exceed the payment, a bill is never paid beyond its total, and money can only
+      go to bills of the same family account; anything left over is kept as credit;
+    - discounts, scholarships and exemptions take effect only once an administrator approves them;
+    - a reversal is requested by one person and approved by a different administrator; the payment stays on
+      record, marked reversed, and the bills it paid become owing again;
+    - bursars and administrators see every account; parents see only their own children's bills, payments and
+      statements; teachers see nothing financial; every change is in the activity log.
+13. **Sign-in.**
    - Passwords use Argon2id.
    - The session is a random token in an httpOnly cookie, and only its SHA-256 hash is stored.
    - Five wrong passwords lock an account for 15 minutes.
    - Accounts created by an admin start with a temporary password that must be changed.
    - Resetting a password or removing access signs that person out everywhere.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts` and `tests/results.test.ts` (80 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` and `tests/finance.test.ts` (98 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
-the attendance and results rules above.
+the attendance, results and fees rules above.
 
 ## Deploying (outline)
 
@@ -193,7 +214,7 @@ tests/                       database security tests
 | **1 (done)** | Sessions and terms, classes and arms, subjects, teacher assignments, staff records, students, guardians and families, admissions, transfers and withdrawals |
 | **2 (done)** | Attendance: class registers, staff attendance, holidays, summaries, low-attendance flag |
 | **3 (done)** | Assessment setup, score entry, result approval, report cards (PDF), nursery skills reports |
-| 4 | Fees, invoices, payments, receipts, reversals, statements |
+| **4 (done)** | Fees, bills, payments, receipts, discounts, credit, reversals, statements (PDF) |
 | 5 | Parent portal and announcements |
 | 6 | Staff payroll and expenses |
 | 7 | Promotion and moving to a new session |
