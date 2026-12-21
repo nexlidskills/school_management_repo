@@ -93,6 +93,22 @@ export async function invoiceById(tx: Tx, id: number) {
     where i.id = ${id}`);
 }
 
+export type Arrears = { owing: number; bills: string[] };
+
+/**
+ * Unpaid on the student's earlier bills (issued before this one), e.g. last
+ * session's fees. Shown on a bill as arrears brought forward; those bills
+ * still carry the debt, so it is never added to this bill's own total.
+ */
+export async function earlierArrears(tx: Tx, inv: { id: number; student_id: number; issued_on: string }) {
+  const r = await one<{ owing: number; bills: string[] | null }>(tx, sql`
+    select coalesce(sum(total_kobo - paid_kobo), 0)::bigint as owing, array_agg(invoice_no order by issued_on, id) as bills
+    from invoices
+    where student_id = ${inv.student_id} and status = 'issued' and total_kobo > paid_kobo and id <> ${inv.id}
+      and (issued_on, id) < (${inv.issued_on}::date, ${inv.id})`);
+  return { owing: Number(r?.owing ?? 0), bills: r?.bills ?? [] } satisfies Arrears;
+}
+
 export type LineRow = { id: number; kind: string; description: string; amount_kobo: number; added_by_name: string; created_at: string };
 
 export async function invoiceLines(tx: Tx, id: number) {

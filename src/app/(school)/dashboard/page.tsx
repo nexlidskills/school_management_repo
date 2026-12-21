@@ -9,6 +9,7 @@ import { BATCH_STATUS } from "@/lib/results";
 import { naira } from "@/lib/money";
 import { inbox } from "@/lib/messaging";
 import { monthLabel } from "@/lib/payroll";
+import { waitingDecisions } from "@/lib/promotion";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -119,7 +120,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       from expenses e, terms t where t.status = 'active' and e.status = 'valid' and e.spent_on between t.starts_on and t.ends_on`))[0] : null;
     const slip = enabled.has("hr_payroll") && roleCan(role, "payslips.own") ? (await rows<{ id: number; period: string; net_kobo: number }>(tx, sql`
       select id, period::text, net_kobo from payslips where id = any (app.my_payslip_ids()) order by period desc limit 1`))[0] ?? null : null;
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip };
+    // End of session: the promotion list, for administrators in the third term.
+    const promo = enabled.has("academics") && role === "school_admin" ? await waitingDecisions(tx) : null;
+    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -213,6 +216,17 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           </Section>
         );
       })() : null}
+
+      {data.promo ? (
+        <Notice tone={data.promo.total && !data.promo.waiting ? "ok" : "warn"}>
+          {!data.promo.total
+            ? <>It is the third term of {data.promo.session}: prepare the promotion list to decide who is promoted, repeats or graduates.</>
+            : data.promo.waiting
+              ? <>{data.promo.session} promotion: {data.promo.waiting} of {data.promo.total} students still need a decision.</>
+              : <>Every {data.promo.session} promotion decision is made. When the next session is set up, move the school to it.</>}{" "}
+          <Link href="/promotion" className="underline">Open promotion</Link>
+        </Notice>
+      ) : null}
 
       {data.runs.length || data.spend ? (
         <Section title="Payroll and spending" aside={<span className="flex gap-3 text-sm">

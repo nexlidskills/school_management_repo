@@ -6,7 +6,7 @@ import { one, withContext } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { parseId } from "@/lib/ids";
 import { roleCan } from "@/lib/permissions";
-import { invoiceAllocations, invoiceById, invoiceLines } from "@/lib/finance";
+import { earlierArrears, invoiceAllocations, invoiceById, invoiceLines } from "@/lib/finance";
 import { METHOD_LABELS } from "@/lib/money";
 import { ActionForm } from "@/components/action-form";
 import { Field, Notice, PageHeader, Section, formatDate, formatDateTime } from "@/components/ui";
@@ -35,10 +35,11 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
     const lines = await invoiceLines(tx, id);
     const allocs = await invoiceAllocations(tx, id);
     const credit = staff ? await one<{ n: number }>(tx, sql`select app.account_credit(${inv.student_id}) as n`) : undefined;
-    return { inv, lines, allocs, credit: Number(credit?.n ?? 0) };
+    const arrears = inv.status === "issued" ? await earlierArrears(tx, inv) : { owing: 0, bills: [] };
+    return { inv, lines, allocs, credit: Number(credit?.n ?? 0), arrears };
   });
   if (!data) notFound();
-  const { inv, lines, allocs, credit } = data;
+  const { inv, lines, allocs, credit, arrears } = data;
   const balance = Number(inv.total_kobo) - Number(inv.paid_kobo);
   const open = inv.status === "issued";
   const done = typeof sp.done === "string" ? DONE[sp.done] : null;
@@ -74,6 +75,13 @@ export default async function InvoicePage({ params, searchParams }: PageProps<"/
               <tr><td className="font-semibold">Total</td><td className="text-right"><Money k={inv.total_kobo} strong /></td></tr>
               <tr><td>Paid</td><td className="text-right"><Money k={inv.paid_kobo} /></td></tr>
               <tr><td className="font-semibold">Balance</td><td className="text-right text-lg"><Money k={open ? balance : 0} strong /></td></tr>
+              {arrears.owing > 0 ? (
+                <>
+                  <tr><td>Arrears: earlier bills still owing<span className="block text-xs text-muted">{arrears.bills.join(", ")} (they stay on those bills)</span></td>
+                    <td className="text-right"><Money k={arrears.owing} /></td></tr>
+                  <tr><td className="font-semibold">Total owed now</td><td className="text-right"><Money k={balance + arrears.owing} strong /></td></tr>
+                </>
+              ) : null}
             </tbody>
           </table>
         </div>

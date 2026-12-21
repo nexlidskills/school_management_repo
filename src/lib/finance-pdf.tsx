@@ -1,7 +1,7 @@
 import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { METHOD_LABELS, nairaPlain as m } from "@/lib/money";
-import type { AllocationRow, InvoiceDetail, LineRow, PaymentRow, StatementLine, Account } from "@/lib/finance";
+import type { AllocationRow, Arrears, InvoiceDetail, LineRow, PaymentRow, StatementLine, Account } from "@/lib/finance";
 import type { PayslipDetail, PayslipLine } from "@/lib/payroll";
 
 // The built-in PDF fonts have no naira sign, so amounts read "NGN 45,000.00".
@@ -101,7 +101,7 @@ export async function receiptPdf(s: SchoolHeader, p: PaymentRow, allocs: (Alloca
   );
 }
 
-export async function invoicePdf(s: SchoolHeader, inv: InvoiceDetail, lines: LineRow[], allocs: AllocationRow[]) {
+export async function invoicePdf(s: SchoolHeader, inv: InvoiceDetail, lines: LineRow[], allocs: AllocationRow[], arrears?: Arrears) {
   const valid = allocs.filter((a) => a.payment_status === "valid");
   const balance = inv.status === "issued" ? Number(inv.total_kobo) - Number(inv.paid_kobo) : 0;
   return renderToBuffer(
@@ -127,6 +127,12 @@ export async function invoicePdf(s: SchoolHeader, inv: InvoiceDetail, lines: Lin
         <View style={{ flexDirection: "row", justifyContent: "flex-end", marginBottom: 12 }}>
           <View><Text style={[st.label, { textAlign: "right" }]}>Balance to pay</Text><Text style={st.big}>{m(balance)}</Text></View>
         </View>
+        {arrears && arrears.owing > 0 ? (
+          <View style={st.table}>
+            <Row widths={[78, 22]} cells={[`Arrears: earlier bills still owing (${arrears.bills.join(", ")})`, m(arrears.owing)]} />
+            <Row bold widths={[78, 22]} cells={["Total owed now, including arrears", m(balance + arrears.owing)]} />
+          </View>
+        ) : null}
         <Text style={st.muted}>Please quote {inv.invoice_no} and the student&apos;s name when paying. Ask the bursar for a receipt for every payment.</Text>
         <Foot text={`${s.name} · Bill ${inv.invoice_no}.`} />
       </Page>

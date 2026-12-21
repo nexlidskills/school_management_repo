@@ -21,6 +21,8 @@ export type Permission =
   | "students.view"
   | "students.manage"
   | "academics.manage"
+  | "promotion.manage"
+  | "promotion.view"
   | "attendance.record"
   | "attendance.view"
   | "scores.enter"
@@ -46,7 +48,7 @@ export type Permission =
 
 const ALL_SCHOOL: Permission[] = [
   "dashboard.view", "school.edit", "users.view", "users.manage", "audit.view",
-  "students.view", "students.manage", "academics.manage", "attendance.record", "attendance.view",
+  "students.view", "students.manage", "academics.manage", "promotion.manage", "promotion.view", "attendance.record", "attendance.view",
   "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage", "finance.approve",
   "payments.reverse.request", "payments.reverse.approve", "expenses.manage", "expenses.void",
   "payroll.manage", "payroll.approve", "payslips.own", "staff.manage", "announcements.view", "announcements.publish",
@@ -61,7 +63,7 @@ export const ROLE_PERMISSIONS: Record<SchoolRole, Permission[]> = {
     "payroll.manage", "payslips.own",
   ],
   teacher: ["dashboard.view", "students.view", "attendance.record", "attendance.view", "scores.enter", "results.review", "reports.academic",
-    "announcements.view", "announcements.class", "payslips.own"],
+    "announcements.view", "announcements.class", "payslips.own", "promotion.view"],
   parent: ["dashboard.view", "children.view", "announcements.view"],
 };
 

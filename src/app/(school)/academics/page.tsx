@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireSchoolUser, contextOf } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -74,7 +75,9 @@ export default async function SessionsPage() {
       {sessions.length === 0 ? <Empty>No sessions yet. Create the first one below.</Empty> : null}
 
       <Section title="Add a session">
-        <p className="mb-3 text-sm text-muted">Every session has exactly three terms. Enter the dates of each; you can change them later.</p>
+        <p className="mb-3 text-sm text-muted">Every session has exactly three terms. Enter the dates of each; you can change them later.
+          To start the new session, create it here, then use <Link href="/promotion" className="underline">Promotion</Link> in the third term:
+          it moves every student up (or keeps them back, or graduates them) and makes the new session&apos;s first term current.</p>
         <ActionForm action={createSession} submit="Create session" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Session" name="name" defaultValue={nextName} required placeholder="2027/2028" />
           <div className="hidden lg:col-span-3 lg:block" />
