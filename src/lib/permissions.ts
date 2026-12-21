@@ -1,0 +1,61 @@
+/**
+ * Role-based permissions. Every server action and page checks these on the
+ * server; the database adds its own checks (Row-Level Security and triggers).
+ * Hiding a button is never the only protection.
+ */
+export type SchoolRole = "school_admin" | "bursar" | "teacher" | "parent";
+
+export const ROLE_LABELS: Record<SchoolRole, string> = {
+  school_admin: "School administrator",
+  bursar: "Bursar / accountant",
+  teacher: "Teacher",
+  parent: "Parent / guardian",
+};
+
+export type Permission =
+  | "dashboard.view"
+  | "school.edit"
+  | "users.view"
+  | "users.manage"
+  | "audit.view"
+  | "students.view"
+  | "students.manage"
+  | "academics.manage"
+  | "attendance.record"
+  | "attendance.view"
+  | "scores.enter"
+  | "results.review"
+  | "results.approve"
+  | "finance.view"
+  | "finance.manage"
+  | "payments.reverse.request"
+  | "payments.reverse.approve"
+  | "expenses.manage"
+  | "staff.manage"
+  | "announcements.publish"
+  | "reports.academic"
+  | "reports.financial"
+  | "children.view";
+
+const ALL_SCHOOL: Permission[] = [
+  "dashboard.view", "school.edit", "users.view", "users.manage", "audit.view",
+  "students.view", "students.manage", "academics.manage", "attendance.record", "attendance.view",
+  "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage",
+  "payments.reverse.approve", "expenses.manage", "staff.manage", "announcements.publish",
+  "reports.academic", "reports.financial",
+];
+
+export const ROLE_PERMISSIONS: Record<SchoolRole, Permission[]> = {
+  school_admin: ALL_SCHOOL,
+  bursar: [
+    "dashboard.view", "students.view", "finance.view", "finance.manage",
+    "payments.reverse.request", "expenses.manage", "reports.financial",
+  ],
+  teacher: ["dashboard.view", "students.view", "attendance.record", "attendance.view", "scores.enter", "results.review", "reports.academic"],
+  parent: ["dashboard.view", "children.view"],
+};
+
+export function roleCan(role: SchoolRole | null | undefined, p: Permission): boolean {
+  if (!role) return false;
+  return ROLE_PERMISSIONS[role].includes(p);
+}

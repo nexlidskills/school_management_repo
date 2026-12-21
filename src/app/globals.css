@@ -1,26 +1,88 @@
 @import "tailwindcss";
 
+/* Termly design tokens: white ground, ink, one deep teal, amber and red for states. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #ffffff;
+  --ink: #14161a;
+  --muted: #5a636b;
+  --rule: #e3e6e8;
+  --soft: #f3f6f6;
+  --teal: #0b5d63;
+  --teal-ink: #ffffff;
+  --side: #0b5d63;
+  --amber: #8f5400;
+  --amber-bg: #fff3dc;
+  --red: #b3261e;
+  --red-bg: #fde7e5;
+  --ok-bg: #e2f1f1;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0d1416;
+    --ink: #e6ecea;
+    --muted: #9aa7a8;
+    --rule: #243130;
+    --soft: #132022;
+    --teal: #4fb3b8;
+    --teal-ink: #062022;
+    --side: #0a2b2e;
+    --amber: #f2b65e;
+    --amber-bg: #3a2a10;
+    --red: #ff8f86;
+    --red-bg: #3b1715;
+    --ok-bg: #12393b;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-soft: var(--soft);
+  --color-teal: var(--teal);
+  --color-teal-ink: var(--teal-ink);
+  --color-side: var(--side);
+  --color-amber: var(--amber);
+  --color-amber-bg: var(--amber-bg);
+  --color-red: var(--red);
+  --color-red-bg: var(--red-bg);
+  --color-ok-bg: var(--ok-bg);
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Libre Caslon Text", Georgia, serif;
 }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; line-height: 1.1; }
+
+/* Forms */
+.input {
+  width: 100%; min-height: 44px; font-size: 16px; padding: 9px 11px;
+  border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+.input:focus-visible, .btn:focus-visible, a:focus-visible, button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--teal) 55%, transparent); outline-offset: 1px;
+}
+.label { display: block; font-size: 13px; color: var(--muted); font-weight: 500; margin-bottom: 4px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 16px; border-radius: 8px; font-weight: 600; white-space: nowrap;
+  background: var(--teal); color: var(--teal-ink); border: 1px solid var(--teal); cursor: pointer;
+}
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-ghost { background: transparent; color: var(--teal); border-color: var(--rule); }
+.btn-danger { background: transparent; color: var(--red); border-color: var(--red); }
+.btn-sm { min-height: 36px; padding: 0 12px; font-size: 14px; }
+
+/* Tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-weight: 600; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--rule); padding: 8px 10px; white-space: nowrap; }
+.tbl td { border-bottom: 1px solid var(--rule); padding: 10px; vertical-align: middle; }
+.tbl-wrap { overflow-x: auto; }
+
+/* Status chips */
+.chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--soft); color: var(--muted); white-space: nowrap; }
+.chip-ok { background: var(--ok-bg); color: var(--teal); }
+.chip-wait { background: var(--amber-bg); color: var(--amber); }
+.chip-bad { background: var(--red-bg); color: var(--red); }

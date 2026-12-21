@@ -1,0 +1,102 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { requirePlatformAdmin } from "@/lib/auth/session";
+import { withContext } from "@/lib/db";
+import { auditLogs, features, memberships, planFeatures, plans, schoolFeatureOverrides, schools, users } from "@/lib/db/schema";
+import { setSchoolFeature } from "@/app/actions/platform";
+import { Chip, PageHeader, Section } from "@/components/ui";
+import { ActivityTable } from "@/components/activity-table";
+import { formatPhone } from "@/lib/identifiers";
+import { AccountForm } from "./account-form";
+
+export const metadata: Metadata = { title: "School account" };
+
+export default async function SchoolAccount({ params }: PageProps<"/platform/schools/[id]">) {
+  const me = await requirePlatformAdmin();
+  const id = z.string().uuid().safeParse((await params).id);
+  if (!id.success) notFound();
+  const schoolId = id.data;
+
+  const d = await withContext({ userId: me.userId, schoolId: null }, async (tx) => {
+    const [school] = await tx.select().from(schools).where(eq(schools.id, schoolId));
+    if (!school) return null;
+    const planRows = await tx.select().from(plans).orderBy(asc(plans.sortOrder));
+    const feats = await tx.select().from(features).orderBy(asc(features.sortOrder));
+    const inPlan = new Set((await tx.select().from(planFeatures).where(eq(planFeatures.planKey, school.planKey))).map((r) => r.featureKey));
+    const overrides = new Map((await tx.select().from(schoolFeatureOverrides).where(eq(schoolFeatureOverrides.schoolId, schoolId))).map((o) => [o.featureKey, o.enabled]));
+    const admins = await tx.select({ name: users.fullName, email: users.email, phone: users.phone, title: memberships.title, status: memberships.status })
+      .from(memberships).innerJoin(users, eq(users.id, memberships.userId))
+      .where(and(eq(memberships.schoolId, schoolId), eq(memberships.role, "school_admin")));
+    const log = await tx.select().from(auditLogs).where(eq(auditLogs.schoolId, schoolId)).orderBy(desc(auditLogs.createdAt)).limit(25);
+    return { school, planRows, feats, inPlan, overrides, admins, log };
+  });
+  if (!d) notFound();
+  const { school } = d;
+
+  return (
+    <>
+      <PageHeader title={school.name} intro={<>{school.shortCode} · {[school.city, school.state].filter(Boolean).join(", ")} · <Chip value={school.status} /></>} />
+      <div className="grid gap-x-10 lg:grid-cols-2">
+        <Section title="Account and plan">
+          <AccountForm school={{ id: school.id, status: school.status, planKey: school.planKey, ends: school.subscriptionEndsOn }}
+            plans={d.planRows.map((p) => ({ value: p.key, label: p.name }))} />
+          <p className="mt-3 text-sm text-muted">Suspending a school signs its users out and blocks sign-in. Its data is kept.</p>
+        </Section>
+        <Section title="Administrators">
+          <ul>
+            {d.admins.map((a, i) => (
+              <li key={i} className="flex items-start justify-between gap-2 border-b border-rule py-2.5">
+                <span><b>{a.name}</b> <span className="text-sm text-muted">{a.title}</span><br />
+                  <span className="text-sm text-muted">{[a.email, formatPhone(a.phone)].filter(Boolean).join(" · ")}</span></span>
+                <Chip value={a.status} />
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-muted">Student and family records are not visible to the platform team.</p>
+        </Section>
+      </div>
+
+      <Section title="Features for this school">
+        <p className="mb-3 text-sm text-muted">Each feature follows the plan unless you switch it on or off for this school. The database enforces the result.</p>
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Feature</th><th>On the plan?</th><th>Result</th><th>Change</th></tr></thead>
+            <tbody>
+              {d.feats.map((f) => {
+                const ov = d.overrides.get(f.key);
+                const on = ov ?? d.inPlan.has(f.key);
+                const mode = ov === undefined ? "plan" : ov ? "on" : "off";
+                return (
+                  <tr key={f.key}>
+                    <td><b>{f.name}</b><br /><span className="text-sm text-muted">{f.description}</span></td>
+                    <td>{d.inPlan.has(f.key) ? "Yes" : "No"}</td>
+                    <td>{on ? <Chip value={ov === true ? "add-on" : "on"} label={ov === true ? "On (add-on)" : "On"} />
+                      : <Chip value={ov === false ? "removed" : "off"} label={ov === false ? "Off (removed)" : "Off"} />}</td>
+                    <td>
+                      <div className="flex gap-1.5">
+                        {(["plan", "on", "off"] as const).map((m) => (
+                          <form key={m} action={setSchoolFeature}>
+                            <input type="hidden" name="schoolId" value={school.id} />
+                            <input type="hidden" name="featureKey" value={f.key} />
+                            <input type="hidden" name="mode" value={m} />
+                            <button className={`btn btn-sm ${mode === m ? "" : "btn-ghost"}`} aria-pressed={mode === m}>
+                              {m === "plan" ? "Follow plan" : m === "on" ? "Force on" : "Force off"}
+                            </button>
+                          </form>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      <Section title="Account activity"><ActivityTable rows={d.log} /></Section>
+    </>
+  );
+}

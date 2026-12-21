@@ -1,0 +1,46 @@
+import type { Permission, SchoolRole } from "./permissions";
+
+/** Feature switches. Keys match the `features` table. */
+export type FeatureKey =
+  | "academics"
+  | "attendance"
+  | "results"
+  | "finance"
+  | "expenses"
+  | "hr_payroll"
+  | "parent_portal"
+  | "messaging"
+  | "reports";
+
+export type ModuleDef = {
+  slug: string;
+  label: string;
+  feature: FeatureKey | null;
+  permission: Permission;
+  altPermission?: Permission;
+  roles?: SchoolRole[];
+  phase: number; // development phase that delivers it
+  blurb: string;
+};
+
+/** Every module of the school app, in menu order. */
+export const MODULES: ModuleDef[] = [
+  { slug: "students", label: "Students", feature: "academics", permission: "students.view", phase: 1, blurb: "Admissions, student profiles, parents and guardians, transfers and withdrawals." },
+  { slug: "academics", label: "Classes and subjects", feature: "academics", permission: "academics.manage", phase: 1, blurb: "Sessions and terms, classes and arms, subjects and teacher assignments." },
+  { slug: "attendance", label: "Attendance", feature: "attendance", permission: "attendance.view", phase: 2, blurb: "Daily class registers, staff attendance and attendance summaries." },
+  { slug: "results", label: "Results", feature: "results", permission: "scores.enter", phase: 3, blurb: "Score entry, class review, approval and report cards." },
+  { slug: "fees", label: "Fees and payments", feature: "finance", permission: "finance.view", phase: 4, blurb: "Fee setup, invoices, payments, receipts, reversals and statements." },
+  { slug: "children", label: "My children", feature: "parent_portal", permission: "children.view", phase: 5, blurb: "Your children's results, attendance, fees and receipts." },
+  { slug: "announcements", label: "Announcements", feature: "messaging", permission: "announcements.publish", phase: 5, blurb: "Announcements to parents, classes and staff, with delivery history." },
+  { slug: "staff", label: "Staff and payroll", feature: "hr_payroll", permission: "staff.manage", phase: 6, blurb: "Staff records, salaries, payroll and staff attendance." },
+  { slug: "expenses", label: "Expenses", feature: "expenses", permission: "expenses.manage", phase: 6, blurb: "School expenses and income and expenditure summaries." },
+  { slug: "reports", label: "Reports", feature: "reports", permission: "reports.academic", altPermission: "reports.financial", phase: 8, blurb: "Academic, financial and administrative reports with filters and export." },
+];
+
+export function canUseModule(m: ModuleDef, can: (p: Permission) => boolean) {
+  return can(m.permission) || (m.altPermission ? can(m.altPermission) : false);
+}
+
+export function moduleBySlug(slug: string) {
+  return MODULES.find((m) => m.slug === slug);
+}

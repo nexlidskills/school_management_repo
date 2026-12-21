@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sms_owner
+          POSTGRES_PASSWORD: owner_ci_pw
+          POSTGRES_DB: termly_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sms_owner" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_OWNER_URL: postgres://sms_owner:owner_ci_pw@localhost:5432/termly_test
+      TEST_DATABASE_URL: postgres://sms_app:app_ci_pw@localhost:5432/termly_test
+      DATABASE_URL: postgres://sms_app:app_ci_pw@localhost:5432/termly_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Create the application role
+        run: |
+          sed "s/CHANGE_ME_app_password/app_ci_pw/" db/roles.sql | PGPASSWORD=owner_ci_pw psql -h localhost -U sms_owner -d termly_test -v ON_ERROR_STOP=1
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
