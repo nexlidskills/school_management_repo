@@ -41,15 +41,22 @@ In the Supabase **SQL editor**, run the contents of `db/roles.sql`, with
 `CHANGE_ME_app_password` replaced by a new strong password (a different one from
 the owner's). This creates `sms_app`. Do not save the edited file.
 
+Use only letters and digits in both database passwords (24 or more characters).
+They go inside connection URLs, where characters such as `@ : / ? # %` break the
+address unless they are encoded.
+
 ## 3. Migrate and create the first platform administrator
 
 On your computer, create `.env.production.local` (git ignores every `.env*`
 file):
 
+Save the certificate from step 1 in the repository folder as `supabase-ca.crt`
+(git ignores `*.crt`). Then:
+
 ```
 # Owner connection, for migrations, setup and backups only. From Supabase:
-# Connect → Direct connection (or "Session pooler" if your network has no IPv6).
-DATABASE_OWNER_URL=postgresql://postgres:<owner password>@db.<project-ref>.supabase.co:5432/postgres?sslmode=require
+# Connect → Session pooler (works everywhere; "Direct connection" needs IPv6).
+DATABASE_OWNER_URL=postgresql://postgres.<project-ref>:<owner password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=./supabase-ca.crt
 PLATFORM_ADMIN_NAME=Your Full Name
 PLATFORM_ADMIN_EMAIL=you@your-company.com
 ```

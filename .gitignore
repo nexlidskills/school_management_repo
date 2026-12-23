@@ -44,3 +44,6 @@ next-env.d.ts
 
 # database backups and restore-drill reports
 /backups/
+
+# Database certificates (public, but kept out of the repository)
+*.crt
