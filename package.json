@@ -13,6 +13,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:setup": "node --env-file-if-exists=.env.production.local --import tsx scripts/setup.ts",
+    "db:admin-password": "node --env-file-if-exists=.env.production.local --import tsx scripts/admin-password.ts",
     "db:backup": "node --env-file-if-exists=.env.local --import tsx scripts/backup.ts",
     "db:restore-drill": "node --env-file-if-exists=.env.local --import tsx scripts/restore-drill.ts",
     "db:backup:prod": "node --env-file=.env.production.local --import tsx scripts/backup.ts"

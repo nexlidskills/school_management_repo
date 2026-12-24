@@ -73,7 +73,12 @@ in the terminal; you must change it at first sign-in. It never loads the demo
 schools and never deletes anything, so it is safe to run again after each
 update (it only applies new migrations).
 
-**Never run `npm run db:reset` or `npm run db:seed` against production.** Both
+**Lost the temporary password, or it is refused? Run `npm run db:admin-password`. It
+shows the recent sign-in attempts for `PLATFORM_ADMIN_EMAIL` (wrong password, unknown
+email), clears any lockout, signs the account out everywhere and prints a new temporary
+password once.
+
+Never run `npm run db:reset` or `npm run db:seed` against production.** Both
 refuse to run with `NODE_ENV=production`, but do not rely on that: keep the
 production URL only in `.env.production.local`, never in `.env.local`.
 
