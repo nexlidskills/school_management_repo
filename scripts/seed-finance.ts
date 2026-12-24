@@ -58,7 +58,7 @@ async function feeSetup(c: Client, school: number, terms: number[], items: {
   return ids;
 }
 
-export async function seedFinance(c: Client, schools: { GMS: number; CVA: number }, users: Map<string, number>) {
+export async function seedFinance(c: Client, schools: { GMS: number; CVA?: number }, users: Map<string, number>) {
   const gms = schools.GMS;
   const principal = users.get("principal@greenfield.example")!;
   const bursar = users.get("bursar@greenfield.example")!;
@@ -199,6 +199,10 @@ export async function seedFinance(c: Client, schools: { GMS: number; CVA: number
 
   // ---- Crestview ------------------------------------------------------------
   const cva = schools.CVA;
+  if (!cva) {
+    await c.query("select set_config('app.user_id', '', false), set_config('app.school_id', '', false)");
+    return;
+  }
   const head = users.get("head@crestview.example")!;
   await as(c, head, cva);
   const cvaTerm = await val<number>(c, "select id from terms where school_id = $1 and status = 'active'", [cva]);

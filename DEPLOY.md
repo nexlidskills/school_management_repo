@@ -78,6 +78,13 @@ shows the recent sign-in attempts for `PLATFORM_ADMIN_EMAIL` (wrong password, un
 email), clears any lockout, signs the account out everywhere and prints a new temporary
 password once.
 
+Demo data for a test school: create the school on the platform (Premium plan), then run
+`npm run db:demo-school -- <SHORT CODE>`. It fills that empty school with classes, staff,
+students, attendance, results, fees, payroll and announcements, using the school's own
+administrator as the principal, and adds six demo logins (`…@<code>.demo.example`) with one
+password printed once. The data cannot be removed later, so use a school account meant for
+testing.
+
 Never run `npm run db:reset` or `npm run db:seed` against production.** Both
 refuse to run with `NODE_ENV=production`, but do not rely on that: keep the
 production URL only in `.env.production.local`, never in `.env.local`.

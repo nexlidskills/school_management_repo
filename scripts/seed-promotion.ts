@@ -17,11 +17,12 @@
  * rule as app.prepare_promotions.
  */
 import type { Client } from "pg";
+import { demo, lit } from "./demo-config";
 
 const TRIAL_NOTE = "Promoted on trial: holiday English lessons agreed with his parents; review at mid-term";
 
-export async function seedPromotion(c: Client, schools: { GMS: number; CVA: number }, users: Map<string, number>) {
-  for (const s of [schools.GMS, schools.CVA]) await c.query("select app.ensure_promotion_rules($1)", [s]);
+export async function seedPromotion(c: Client, schools: { GMS: number; CVA?: number }, users: Map<string, number>) {
+  for (const s of [schools.GMS, schools.CVA].filter((x): x is number => !!x)) await c.query("select app.ensure_promotion_rules($1)", [s]);
 
   const school = schools.GMS;
   const principal = users.get("principal@greenfield.example")!;
@@ -92,7 +93,7 @@ export async function seedPromotion(c: Client, schools: { GMS: number; CVA: numb
   const roll = await c.query(
     `insert into session_rollovers(school_id, from_session_id, to_session_id, promoted, repeated, graduated, subjects_copied,
                                    teachers_copied, owing_kobo, owing_students, run_by, run_by_name, run_at)
-     values ($1,$2,$3,$4,0,$5,$6,$7,0,0,$8,'Mrs. Folake Adebayo','2026-09-14 07:45:00+01') returning id`,
+     values ($1,$2,$3,$4,0,$5,$6,$7,0,0,$8,${lit(demo.principalName)},'2026-09-14 07:45:00+01') returning id`,
     [school, from.id, to.id, count("promote"), count("graduate"), subjectsCopied, teachersCopied, principal],
   );
   const rolloverId = roll.rows[0].id;
@@ -103,7 +104,7 @@ export async function seedPromotion(c: Client, schools: { GMS: number; CVA: numb
       `insert into promotion_decisions(school_id, session_id, student_id, enrollment_id, from_class_arm_id, from_label, average,
                                        terms_counted, subject_notes, suggested, suggestion_reason, decision, to_class_arm_id, to_label,
                                        note, decided_by, decided_by_name, decided_at, rollover_id, updated_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'Mrs. Folake Adebayo',$17,$18,$17)`,
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,${lit(demo.principalName)},$17,$18,$17)`,
       [school, from.id, r.student_id, r.enrollment_id, r.class_arm_id, r.label, r.average, r.terms, p.notes, p.suggested, p.reason,
        p.decision, p.decision === "graduate" ? null : r.to_arm, p.decision === "graduate" ? "" : r.to_label, p.note, principal,
        `2026-07-2${i < 15 ? 2 : 3} 1${i % 6}:${String(10 + i).padStart(2, "0")}:00+01`, rolloverId],

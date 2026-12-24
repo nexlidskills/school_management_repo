@@ -5,6 +5,7 @@
  * All people are fictional; contact details use .example domains or 0700 numbers.
  */
 import type { Client } from "pg";
+import { demo, staffNo, lit } from "./demo-config";
 
 type Ids = Record<string, number>;
 
@@ -116,12 +117,13 @@ async function staff(c: Client, school: number, list: StaffDef[], users: Map<str
   const depts: Ids = {};
   const poss: Ids = {};
   const ids: Ids = {};
-  for (const s of list) {
+  for (const d of list) {
+    const s = d.key === "principal" ? { ...d, ...demo.principal, no: staffNo(d.no) } : { ...d, no: staffNo(d.no) };
     depts[s.dept] ??= await ins(c, "departments", { school_id: school, name: s.dept });
     poss[s.pos] ??= await ins(c, "positions", { school_id: school, name: s.pos });
     ids[s.key] = await ins(c, "staff", {
       school_id: school, staff_no: s.no, user_id: s.userEmail ? users.get(s.userEmail) ?? null : null, title: s.title,
-      first_name: s.first, last_name: s.last, gender: s.gender, email: s.email ?? s.userEmail ?? null, phone: s.phone ?? null,
+      first_name: s.first, last_name: s.last, gender: s.gender, email: s.email ?? (s.userEmail ? demo.email(s.userEmail) : null), phone: s.phone ?? null,
       department_id: depts[s.dept], position_id: poss[s.pos], employment_type: s.type ?? "full_time", employed_on: s.employed,
       qualification: s.qualification,
     });
@@ -152,7 +154,7 @@ async function people(
   for (const f of families) {
     famIds[f.name] = await ins(c, "families", { school_id: school, name: f.name, address: f.address });
     guardianIds[f.name] = await ins(c, "guardians", {
-      school_id: school, family_id: famIds[f.name], full_name: f.guardian, phone: f.phone, email: f.email ?? null,
+      school_id: school, family_id: famIds[f.name], full_name: f.guardian, phone: f.phone, email: f.email ? demo.email(f.email) : null,
       occupation: f.occupation, address: f.address, user_id: f.userEmail ? users.get(f.userEmail) ?? null : null,
     });
   }
@@ -194,7 +196,7 @@ async function people(
     if (s.status === "graduated") {
       await c.query(
         `insert into student_status_history(school_id, student_id, from_status, to_status, effective_on, reason, recorded_by, recorded_by_name)
-         values ($1,$2,'active','graduated',$3,'Completed SS 3',$4,'Mrs. Folake Adebayo')`,
+         values ($1,$2,'active','graduated',$3,'Completed SS 3',$4,${lit(demo.principalName)})`,
         [school, id, s.statusOn, adminUser],
       );
       continue;
@@ -208,7 +210,7 @@ async function people(
       );
       await c.query(
         `insert into student_status_history(school_id, student_id, from_status, to_status, effective_on, reason, recorded_by, recorded_by_name)
-         values ($1,$2,'active','withdrawn',$3,$4,$5,'Mrs. Folake Adebayo')`,
+         values ($1,$2,'active','withdrawn',$3,$4,$5,${lit(demo.principalName)})`,
         [school, id, s.statusOn, s.reason, adminUser],
       );
       continue;
@@ -314,7 +316,7 @@ const GMS_STAFF: StaffDef[] = [
   { key: "emeka", no: "GMS/STF/0008", title: "Mr.", first: "Emeka", last: "Nwosu", gender: "male", dept: "Administration", pos: "Security officer", phone: phone(1304), type: "contract", employed: "2021-03-01", qualification: "SSCE" },
 ];
 
-export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA: number }, users: Map<string, number>) {
+export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA?: number }, users: Map<string, number>) {
   const gmsAdmin = users.get("principal@greenfield.example")!;
 
   // ---- Greenfield Model Schools -------------------------------------------
@@ -343,7 +345,7 @@ export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA: nu
     await c.query("insert into subject_teacher_assignments(school_id, session_id, class_arm_id, subject_id, staff_id) values ($1,$2,$3,$4,$5)",
       [schoolIds.GMS, cur, armIds[arm], subj[code], st[who]]);
 
-  const gp = await people(c, schoolIds.GMS, "GMS", GMS_FAMILIES, GMS_STUDENTS, armIds, (a) => GMS_PREV[a] ?? null, gs, users, gmsAdmin);
+  const gp = await people(c, schoolIds.GMS, demo.code, GMS_FAMILIES, GMS_STUDENTS, armIds, (a) => GMS_PREV[a] ?? null, gs, users, gmsAdmin);
   await ins(c, "previous_schools", {
     school_id: schoolIds.GMS, student_id: gp.ids["Halima Ibrahim"], school_name: "Kaduna Capital School", last_class: "Primary 3",
     left_on: "2026-07-17", reason: "Family moved to Lagos",
@@ -354,6 +356,7 @@ export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA: nu
   });
 
   // ---- Crestview Academy ----------------------------------------------------
+  if (!schoolIds.CVA) return;
   const cvaAdmin = users.get("head@crestview.example")!;
   const cs = await sessions(c, schoolIds.CVA, [SESSIONS[1]]);
   const cvClasses: ClassDef[] = [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Primary ${n}`, level: "primary", arms: ["A"], terminal: n === 6 }));

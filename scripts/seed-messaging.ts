@@ -17,6 +17,7 @@
  * same database functions as the app, signed in as the author.
  */
 import type { Client } from "pg";
+import { demo } from "./demo-config";
 
 async function as(c: Client, userId: number, school: number) {
   await c.query("select set_config('app.user_id', $1, false), set_config('app.school_id', $2, false)", [String(userId), String(school)]);
@@ -52,7 +53,7 @@ export async function seedMessaging(c: Client, gms: number, userIds: Map<string,
     {
       author: principal, audience: "everyone", channels: ["in_app", "sms"], publish: "2026-12-11 10:15+01",
       title: "Second term resumes on Monday 11 January 2027",
-      body: "Dear parents and staff,\n\nFirst term ends on Friday 18 December 2026. The school will resume for the second term on Monday 11 January 2027. Boarders return on Sunday 10 January between 2 pm and 6 pm.\n\nSecond-term bills will be shared before resumption. We wish you all a happy Christmas and a prosperous New Year.\n\nMrs. Folake Adebayo\nPrincipal",
+      body: "Dear parents and staff,\n\nFirst term ends on Friday 18 December 2026. The school will resume for the second term on Monday 11 January 2027. Boarders return on Sunday 10 January between 2 pm and 6 pm.\n\nSecond-term bills will be shared before resumption. We wish you all a happy Christmas and a prosperous New Year.\n\n" + demo.principalName + "\nPrincipal",
       readBy: [eze, tunde, bursar],
     },
     {

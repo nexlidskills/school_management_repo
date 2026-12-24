@@ -6,6 +6,7 @@
  * classes whose register for the last day was not taken.
  */
 import type { Client } from "pg";
+import { demo, lit } from "./demo-config";
 
 export async function seedAttendance(c: Client, school: number, users: Map<string, number>) {
   const admin = users.get("principal@greenfield.example")!;
@@ -30,7 +31,7 @@ export async function seedAttendance(c: Client, school: number, users: Map<strin
   // The last day's register was not taken for SS 2 A and Primary 4 A.
   await c.query(
     `insert into attendance_registers(school_id, term_id, class_arm_id, taken_on, taken_by, taken_by_name, created_at, updated_at)
-     select $1, $4, a.id, dd.day, coalesce(u.id, $5), coalesce(u.full_name, 'Mrs. Folake Adebayo'),
+     select $1, $4, a.id, dd.day, coalesce(u.id, $5), coalesce(u.full_name, ${lit(demo.principalName)}),
             (dd.day + time '08:20') at time zone 'Africa/Lagos', (dd.day + time '08:20') at time zone 'Africa/Lagos'
      from (${days}) dd
      cross join class_arms a

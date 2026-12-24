@@ -20,6 +20,7 @@
  * database functions as the app, signed in as the bursar or principal.
  */
 import type { Client } from "pg";
+import { demo, staffNo, lit } from "./demo-config";
 
 const N = (naira: number) => naira * 100;   // kobo
 
@@ -97,9 +98,9 @@ export async function seedPayroll(c: Client, gms: number, userIds: Map<string, n
   ];
   for (const [no, s, bank, acct, extras] of pay) {
     const st = (await c.query<{ id: number; name: string }>(
-      "select id, first_name || ' ' || last_name as name from staff where school_id = $1 and staff_no = $2", [gms, no])).rows[0];
+      "select id, first_name || ' ' || last_name as name from staff where school_id = $1 and staff_no = $2", [gms, staffNo(no)])).rows[0];
     const pid = Number(await val(c, `insert into staff_pay(school_id, staff_id, structure_id, bank_name, account_number, account_name, updated_by_name)
-      values ($1,$2,$3,$4,$5,upper($6),'Mrs. Folake Adebayo') returning id`, [gms, st.id, struct[s], bank, acct, st.name]));
+      values ($1,$2,$3,$4,$5,upper($6),${lit(demo.principalName)}) returning id`, [gms, st.id, struct[s], bank, acct, st.name]));
     for (const [cn, amt, note] of extras)
       await c.query("insert into staff_pay_lines(school_id, staff_pay_id, component_id, amount_kobo, note) values ($1,$2,$3,$4,$5)", [gms, pid, comp[cn], N(amt), note]);
   }
@@ -151,7 +152,7 @@ export async function seedPayroll(c: Client, gms: number, userIds: Map<string, n
     await as(c, bursar, gms);
     const id = Number(await val(c, "select app.prepare_payroll($1::date)", [r.month]));
     for (const [no, name, amt] of r.extra ?? []) {
-      const slip = await val<number>(c, "select p.id from payslips p where p.run_id = $1 and p.staff_no = $2", [id, no]);
+      const slip = await val<number>(c, "select p.id from payslips p where p.run_id = $1 and p.staff_no = $2", [id, staffNo(no)]);
       await c.query("select app.add_payslip_line($1, $2, 'earning', $3)", [slip, name, N(amt)]);
     }
     const prepared = r.paid ? `${r.paid.slice(0, 8)}22 11:00+01` : "2026-12-18 10:30+01";

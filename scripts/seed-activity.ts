@@ -65,10 +65,13 @@ const ENTRIES: string[] = [
    from session_rollovers r join academic_sessions s on s.id = r.to_session_id where r.run_by is not null`,
 ];
 
-export async function seedActivity(c: Client) {
+/** Writes the entries for every school, or only for one when schoolId is given. */
+export async function seedActivity(c: Client, schoolId?: number) {
   let n = 0;
   for (const q of ENTRIES) {
-    const r = await c.query(`insert into audit_logs(school_id, actor_user_id, actor_name, actor_role, action, entity_type, entity_id, summary, created_at) ${q}`);
+    const r = await c.query(
+      `insert into audit_logs(school_id, actor_user_id, actor_name, actor_role, action, entity_type, entity_id, summary, created_at)
+       select * from (${q}) e where $1::bigint is null or e.school_id = $1`, [schoolId ?? null]);
     n += r.rowCount ?? 0;
   }
   return n;
