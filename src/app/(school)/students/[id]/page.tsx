@@ -27,7 +27,7 @@ import {
 export const metadata: Metadata = { title: "Student" };
 
 type Student = {
-  id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
+  id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string | null;
   admitted_on: string; state_of_origin: string; lga: string; nationality: string; religion: string; blood_group: string | null;
   genotype: string | null; medical_notes: string; address: string; status: string; status_changed_on: string | null;
   family_id: number | null; family: string | null; has_photo: boolean;
@@ -112,7 +112,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
         <div className="min-w-60 flex-1">
           <PageHeader title={studentName(s)} intro={
             <>
-              {s.admission_no} · {current ? current.arm : "Not in a class"} · {cap(s.gender)}, {ageOn(s.date_of_birth, today)} years{" "}
+              {s.admission_no} · {current ? current.arm : "Not in a class"} · {cap(s.gender)}, {s.date_of_birth ? `${ageOn(s.date_of_birth, today)} years` : "date of birth not recorded"}{" "}
               <Chip value={STATUS_CHIP[s.status]} label={STUDENT_STATUS_LABELS[s.status]} />
             </>
           } />
@@ -127,7 +127,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
       <div className="grid gap-x-10 lg:grid-cols-2">
         <Section title="Details">
           <dl className="grid grid-cols-[minmax(120px,auto)_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <Dt>Date of birth</Dt><dd>{formatDate(s.date_of_birth)}</dd>
+            <Dt>Date of birth</Dt><dd>{s.date_of_birth ? formatDate(s.date_of_birth) : "Not recorded"}</dd>
             <Dt>Admitted</Dt><dd>{formatDate(s.admitted_on)}</dd>
             <Dt>State / LGA</Dt><dd>{[s.state_of_origin, s.lga].filter(Boolean).join(", ") || "—"}</dd>
             <Dt>Nationality</Dt><dd>{s.nationality}</dd>
@@ -418,7 +418,7 @@ export default async function StudentPage({ params }: PageProps<"/students/[id]"
                 <Field label="Middle name" name="middle_name" defaultValue={s.middle_name} />
                 <Field label="Surname" name="last_name" defaultValue={s.last_name} required />
                 <SelectField label="Gender" name="gender" defaultValue={s.gender} options={[{ value: "female", label: "Female" }, { value: "male", label: "Male" }]} />
-                <Field label="Date of birth" name="date_of_birth" type="date" defaultValue={s.date_of_birth} required />
+                <Field label="Date of birth" name="date_of_birth" type="date" defaultValue={s.date_of_birth ?? ""} required={!!s.date_of_birth} />
                 <Field label="Admission date" name="admitted_on" type="date" defaultValue={s.admitted_on} required />
                 <Field label="State of origin" name="state_of_origin" defaultValue={s.state_of_origin} />
                 <Field label="LGA" name="lga" defaultValue={s.lga} />

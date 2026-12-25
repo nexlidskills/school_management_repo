@@ -16,7 +16,7 @@ export async function parentUser(): Promise<{ me: SchoolUser; features: Awaited<
 
 export type Child = {
   id: number; first_name: string; middle_name: string; last_name: string; admission_no: string; status: string;
-  gender: string; date_of_birth: string; arm: string | null; arm_id: number | null;
+  gender: string; date_of_birth: string | null; arm: string | null; arm_id: number | null;
 };
 
 /** The signed-in parent's children (Row-Level Security returns no one else). */

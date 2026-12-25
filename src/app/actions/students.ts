@@ -204,13 +204,15 @@ async function grantPortal(tx: Tx, me: SchoolUser, guardianId: number): Promise<
 // ---------------------------------------------------------------------------
 // Biodata and photo
 // ---------------------------------------------------------------------------
-const EditBio = Bio.extend({ student_id: id, admitted_on: day });
+// Imported students may have no date of birth yet, so it is optional when editing.
+const EditBio = Bio.extend({ student_id: id, admitted_on: day, date_of_birth: opt(day) });
 
 export async function updateStudent(_: FormState, form: FormData): Promise<FormState> {
   const me = await manager();
   const p = EditBio.safeParse(Object.fromEntries(form));
   if (!p.success) return zodErrors(p.error.issues);
   const { student_id, ...d } = p.data;
+  if (d.date_of_birth && d.admitted_on < d.date_of_birth) return { fieldErrors: { admitted_on: "The admission date is before the date of birth." } };
   return run(me, student_id, async (tx, ip) => {
     const before = await one<Record<string, unknown>>(tx, sql`select * from students where id = ${student_id}`);
     if (!before) return { error: "Student not found." };

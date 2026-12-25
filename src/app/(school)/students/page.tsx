@@ -17,7 +17,7 @@ import { Pager } from "@/components/pager";
 export const metadata: Metadata = { title: "Students" };
 
 type Row = {
-  id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string;
+  id: number; admission_no: string; first_name: string; middle_name: string; last_name: string; gender: string; date_of_birth: string | null;
   status: string; arm: string | null; level: Level | null; guardian: string | null; guardian_phone: string | null; has_photo: boolean;
   total_rows: number;
 };
@@ -72,7 +72,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
       <PageHeader
         title="Students"
         intro={me.membership.role === "teacher" ? "Students in the classes you teach." : `Every student of the school${data.session ? `, session ${data.session.name}` : ""}.`}
-        actions={canManage ? <Link href="/students/new" className="btn">Admit a student</Link> : null}
+        actions={canManage ? <><Link href="/students/import" className="btn btn-ghost">Import a list</Link><Link href="/students/new" className="btn">Admit a student</Link></> : null}
       />
       <StatRow>
         <Stat value={total} label="Active students" />
@@ -123,7 +123,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
                   </td>
                   <td className="whitespace-nowrap text-sm">{s.admission_no}</td>
                   <td className="whitespace-nowrap">{s.arm ?? <span className="text-muted">—</span>}</td>
-                  <td className="text-sm">{ageOn(s.date_of_birth, today)} · {s.gender === "male" ? "M" : "F"}</td>
+                  <td className="text-sm">{s.date_of_birth ? ageOn(s.date_of_birth, today) : "Age ?"} · {s.gender === "male" ? "M" : "F"}</td>
                   <td className="text-sm">{s.guardian ?? "—"}{s.guardian_phone ? <><br /><span className="text-muted">{formatPhone(s.guardian_phone)}</span></> : null}</td>
                   <td><Chip value={STATUS_CHIP[s.status]} label={STUDENT_STATUS_LABELS[s.status]} /></td>
                 </tr>

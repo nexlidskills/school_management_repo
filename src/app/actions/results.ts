@@ -15,6 +15,7 @@ import { LEVELS, LEVEL_LABELS, studentName } from "@/lib/school";
 import {
   batchById, resultStudents, sheetById, sheetScores, termComponents, SKILL_RATINGS, BATCH_STATUS, type Component,
 } from "@/lib/results";
+import { parseCsv } from "@/lib/csv";
 import type { FormState } from "./auth";
 
 async function run(me: SchoolUser, fn: (tx: Tx, ip: string | null) => Promise<FormState>): Promise<FormState> {
@@ -158,29 +159,6 @@ export async function saveScores(_: FormState, form: FormData): Promise<FormStat
   // The form disappears once the sheet is locked, so confirm on the page itself.
   if (submit && r?.id) redirect(`/results/sheet/${r.id}?done=submitted`);
   return r;
-}
-
-/** Very small CSV reader: commas, optional double quotes, one record per line. */
-function parseCsv(text: string): string[][] {
-  const out: string[][] = [];
-  for (const line of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const cells: string[] = [];
-    let cur = "", q = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (q) {
-        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-        else if (ch === '"') q = false;
-        else cur += ch;
-      } else if (ch === '"') q = true;
-      else if (ch === ",") { cells.push(cur); cur = ""; }
-      else cur += ch;
-    }
-    cells.push(cur);
-    out.push(cells.map((c) => c.trim()));
-  }
-  return out;
 }
 
 /**

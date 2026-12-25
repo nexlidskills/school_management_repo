@@ -104,7 +104,7 @@ production URL only in `.env.production.local`, never in `.env.local`.
 
    Do **not** add `DATABASE_OWNER_URL` to Vercel.
 4. Deploy. Then open `https://<your-project>.vercel.app/api/health`. It should
-   show `{"status":"ok","database":"ok","schema":"0010_ai_assistant.sql",...}`.
+   show `{"status":"ok","database":"ok","schema":"0011_student_import.sql",...}`.
    A 503 means the website cannot reach the database as `sms_app`: check the
    user name (`sms_app.<project-ref>`), the password and the certificate.
 5. Sign in at `/login` with your platform administrator, change the password,
@@ -136,7 +136,12 @@ become comments when the teacher edits and saves them. Anthropic does not use
 API data to train its models; with the default model, requests are kept by
 Anthropic for up to 30 days.
 
-Cost: roughly a few US cents per class per run. Each class can be drafted at
+With the AI assistant, schools can also import old class lists from photos of
+the register (Students → Import a list). The photo is sent to the AI to be read;
+nothing is saved until a person has checked every row. Excel and CSV lists are
+read by Termly itself and need no AI. At most 40 AI reads per school per day.
+
+Cost: roughly 5 to 20 US cents per class per run of comments, and a few cents per photo. Each class can be drafted at
 most 6 times a day per comment type.
 
 ## 5. Custom domain

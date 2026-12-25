@@ -207,6 +207,15 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "import-students", title: "Importing old class lists", roles: ["school_admin"], feature: "academics",
+    steps: [
+      "Students → Import a list. Upload an Excel (.xlsx) or CSV file. Headings such as Surname, First name, Gender, Date of birth, Class, Parent name and Parent phone are recognised; one Excel tab per class works too. Download the template if you are starting a new list.",
+      "With the AI assistant, you can also upload photos of the class register (one page per photo, flat and well lit).",
+      "Every student appears in a table. Correct names, choose missing genders and classes, and remove rows you do not want. Rows marked in amber need a look: for example a gender the AI suggested from the first name, or handwriting it was unsure of.",
+      "Press Import. All the rows are saved together into the current session, or none if a row still has a problem. Dates of birth, parents and photos can be added later on each student's page.",
+    ],
+  },
+  {
     id: "ai-comments", title: "Drafting comments with the AI assistant", roles: ["teacher", "school_admin"], feature: "ai_assist",
     steps: [
       "Results → the class → Comments and ratings. Under AI assistant, choose Draft class teacher's comments with AI (the principal can also draft the principal's comments).",

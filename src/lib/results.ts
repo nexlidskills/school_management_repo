@@ -217,7 +217,7 @@ export async function studentReportCards(tx: Tx, studentId: number) {
 /** The snapshot stored when a report card was published. */
 export type Snapshot = {
   school: { name: string; address: string; phone: string; email: string | null; motto: string };
-  student: { id: number; name: string; admission_no: string; gender: string; date_of_birth: string };
+  student: { id: number; name: string; admission_no: string; gender: string; date_of_birth: string | null };
   class: { name: string; level: string; size: number; class_teacher: string | null };
   term: { name: string; session: string; starts_on: string; ends_on: string; next_term_begins_on: string | null };
   assessment: {
