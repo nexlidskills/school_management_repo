@@ -10,7 +10,8 @@ export type FeatureKey =
   | "hr_payroll"
   | "parent_portal"
   | "messaging"
-  | "reports";
+  | "reports"
+  | "ai_assist";
 
 export type ModuleDef = {
   slug: string;

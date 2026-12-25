@@ -268,12 +268,21 @@ export async function saveClassReports(_: FormState, form: FormData): Promise<Fo
     if (!ctOk && !pcOk) return { error: "These results are locked, or you are not their class teacher." };
     const reports = await rows<{ student_id: number; class_teacher_comment: string; principal_comment: string }>(tx, sql`
       select student_id, class_teacher_comment, principal_comment from student_term_reports where batch_id = ${b.id}`);
-    let comments = 0, ratings = 0;
+    const drafts = new Map((await rows<{ k: string; body: string }>(tx, sql`
+      select kind || ':' || student_id as k, body from ai_comment_drafts where batch_id = ${b.id}`)).map((x) => [x.k, x.body]));
+    let comments = 0, ratings = 0, fromAi = 0, aiEdited = 0;
+    const tally = (kind: string, studentId: number, text: string) => {
+      const d = drafts.get(`${kind}:${studentId}`);
+      if (d === undefined || !text) return;
+      if (d === text) fromAi++; else aiEdited++;
+    };
     for (const r of reports) {
       const ct = form.get(`ct_${r.student_id}`);
       const pc = form.get(`pc_${r.student_id}`);
       const newCt = ctOk && ct !== null ? String(ct).trim().slice(0, 400) : r.class_teacher_comment;
       const newPc = pcOk && pc !== null ? String(pc).trim().slice(0, 400) : r.principal_comment;
+      if (newCt !== r.class_teacher_comment) tally("class_teacher", r.student_id, newCt);
+      if (newPc !== r.principal_comment) tally("principal", r.student_id, newPc);
       if (newCt !== r.class_teacher_comment || newPc !== r.principal_comment) {
         await tx.execute(sql`
           update student_term_reports set class_teacher_comment = ${newCt}, principal_comment = ${newPc}
@@ -281,6 +290,12 @@ export async function saveClassReports(_: FormState, form: FormData): Promise<Fo
         comments++;
       }
     }
+    // AI drafts that are now saved comments are no longer needed.
+    if (drafts.size) await tx.execute(sql`
+      delete from ai_comment_drafts d using student_term_reports r
+      where d.batch_id = ${b.id} and r.batch_id = d.batch_id and r.student_id = d.student_id
+        and ((d.kind = 'class_teacher' and length(trim(r.class_teacher_comment)) > 0)
+          or (d.kind = 'principal' and length(trim(r.principal_comment)) > 0))`);
     if (ctOk) {
       const traits = await rows<{ id: number }>(tx, sql`select id from behaviour_traits where status = 'active'`);
       const items = b.uses_skills ? await rows<{ id: number }>(tx, sql`
@@ -323,7 +338,8 @@ export async function saveClassReports(_: FormState, form: FormData): Promise<Fo
     if (!comments && !ratings) return { ok: "No changes to save." };
     await audit(tx, me, {
       schoolId: me.membership.schoolId, action: "results.comments_saved", entityType: "class_results", entityId: b.id,
-      summary: `Updated comments and ratings for ${b.label} (${b.term_name}, ${b.session}): ${comments} comment row(s), ${ratings} rating(s)`, ip,
+      summary: `Updated comments and ratings for ${b.label} (${b.term_name}, ${b.session}): ${comments} comment row(s), ${ratings} rating(s)` +
+        (fromAi + aiEdited ? `; ${fromAi + aiEdited} from AI drafts (${aiEdited} edited by the teacher)` : ""), ip,
     });
     return { ok: `Saved: ${comments} student comment(s) and ${ratings} rating(s) updated.` };
   });

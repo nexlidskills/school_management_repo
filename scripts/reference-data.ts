@@ -16,14 +16,17 @@ export const FEATURES: [string, string, string][] = [
   ["reports", "Reports", "Academic, financial and administrative reports"],
   ["messaging", "Announcements", "Announcements and notifications to parents and staff"],
   ["hr_payroll", "Staff and payroll", "Staff records, salaries and payroll"],
+  // An add-on: in no plan, switched on per school on the platform.
+  ["ai_assist", "AI assistant", "Draft report-card comments with AI, for teachers to review"],
 ];
+const ADD_ONS = ["ai_assist"];
 
 export const PLANS: [string, string, string, string[]][] = [
   ["starter", "Starter", "Academics, attendance, results and the parent portal",
     ["academics", "attendance", "results", "parent_portal"]],
   ["standard", "Standard", "Starter plus fees, expenses, reports and announcements",
     ["academics", "attendance", "results", "parent_portal", "finance", "expenses", "reports", "messaging"]],
-  ["premium", "Premium", "Everything, including staff and payroll", FEATURES.map((f) => f[0])],
+  ["premium", "Premium", "Everything, including staff and payroll", FEATURES.map((f) => f[0]).filter((k) => !ADD_ONS.includes(k))],
 ];
 
 /** Adds any missing features and plans. Returns how many were added. */

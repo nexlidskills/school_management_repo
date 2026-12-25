@@ -20,6 +20,7 @@
     "db:backup:prod": "node --env-file=.env.production.local --import tsx scripts/backup.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource/inter": "^5.3.2",
     "@fontsource/libre-caslon-text": "^5.3.1",
     "@node-rs/argon2": "^2.2.2",

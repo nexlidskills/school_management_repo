@@ -108,6 +108,11 @@ export async function seed(connectionString: string, log = console.log) {
       `insert into school_feature_overrides(school_id, feature_id, enabled, reason, updated_by)
        values ($1,(select id from features where key = 'finance'),true,'Add-on purchased',$2)`,
       [cva, platformId]);
+    // Greenfield also has the AI assistant add-on.
+    await c.query(
+      `insert into school_feature_overrides(school_id, feature_id, enabled, reason, updated_by)
+       values ($1,(select id from features where key = 'ai_assist'),true,'AI assistant add-on',$2)`,
+      [gms, platformId]);
     await school({
       id: 3, name: "St. Bridget's Nursery and Primary", code: "SBN", levels: ["nursery", "primary"],
       plan: "standard", status: "suspended", city: "Independence Layout", state: "Enugu", address: "21 Park Avenue",

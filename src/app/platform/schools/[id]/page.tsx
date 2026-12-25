@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { requirePlatformAdmin } from "@/lib/auth/session";
-import { withContext } from "@/lib/db";
+import { withContext, rows } from "@/lib/db";
 import { parseId } from "@/lib/ids";
 import { auditLogs, features, memberships, planFeatures, plans, schoolFeatureOverrides, schools, users } from "@/lib/db/schema";
 import { setSchoolFeature } from "@/app/actions/platform";
@@ -35,7 +35,9 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
       .from(memberships).innerJoin(users, eq(users.id, memberships.userId))
       .where(and(eq(memberships.schoolId, schoolId), eq(memberships.role, "school_admin")));
     const log = await tx.select().from(auditLogs).where(eq(auditLogs.schoolId, schoolId)).orderBy(desc(auditLogs.createdAt)).limit(25);
-    return { school, planRows, feats, inPlan, overrides, admins, log };
+    const ai = await rows<{ month: string; requests: number; items: number; input_tokens: number; output_tokens: number; failed: number }>(tx, sql`
+      select month::text, requests::int, items::int, input_tokens::int, output_tokens::int, failed::int from app.platform_ai_usage(${schoolId})`);
+    return { school, planRows, feats, inPlan, overrides, admins, log, ai };
   });
   if (!d) notFound();
   const { school } = d;
@@ -99,6 +101,28 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
             </tbody>
           </table>
         </div>
+      </Section>
+
+      <Section title="AI assistant use">
+        {d.ai.length === 0 ? <p className="text-sm text-muted">No AI requests yet. The AI assistant is an add-on: switch it on under Features for this school.</p> : (
+          <div className="tbl-wrap max-w-full overflow-x-auto">
+            <table className="tbl">
+              <thead><tr><th>Month</th><th className="text-right">Requests</th><th className="text-right">Drafts</th><th className="text-right">Input tokens</th><th className="text-right">Output tokens</th><th className="text-right">Failed</th></tr></thead>
+              <tbody>
+                {d.ai.map((m) => (
+                  <tr key={m.month}>
+                    <td>{new Date(m.month).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</td>
+                    <td className="text-right tabular-nums">{m.requests}</td>
+                    <td className="text-right tabular-nums">{m.items}</td>
+                    <td className="text-right tabular-nums">{m.input_tokens.toLocaleString("en-GB")}</td>
+                    <td className="text-right tabular-nums">{m.output_tokens.toLocaleString("en-GB")}</td>
+                    <td className="text-right tabular-nums">{m.failed}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Section>
 
       <Section title="Account activity"><ActivityTable rows={d.log} /></Section>

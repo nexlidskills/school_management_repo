@@ -12,7 +12,7 @@ type Tracked = { res: FormState; v: number; okV: number };
  */
 export function ActionForm({
   action, children, submit, className = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3", confirm, buttonClass = "btn",
-  resetOnSuccess = true, inline = false,
+  resetOnSuccess = true, inline = false, pendingLabel = "Saving…",
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children?: ReactNode;
@@ -22,6 +22,7 @@ export function ActionForm({
   buttonClass?: string;
   resetOnSuccess?: boolean;
   inline?: boolean;
+  pendingLabel?: string;
 }) {
   const [st, formAction, pending] = useActionState<Tracked, FormData>(async (prev, data) => {
     const res = await action(prev.res, data);
@@ -53,7 +54,7 @@ export function ActionForm({
       {inline ? null : <div className="col-span-full empty:hidden">{messages}</div>}
       {children}
       <div className={inline ? "inline" : "flex items-end"}>
-        <button className={buttonClass} disabled={pending}>{pending ? "Saving…" : submit}</button>
+        <button className={buttonClass} disabled={pending}>{pending ? pendingLabel : submit}</button>
       </div>
       {inline ? <div className="max-w-xs whitespace-normal text-left text-sm empty:hidden">{messages}</div> : null}
     </form>

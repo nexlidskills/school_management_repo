@@ -4,7 +4,7 @@ Termly is a multi-school (SaaS) school management system for nursery, primary an
 Each school has its own private records, users, classes, fees and reports, and **no school can see
 another school's data**. PostgreSQL enforces this, not only the screens.
 
-> **Status: Phases 0 to 9 are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
+> **Status: Phases 0 to 9 and 10a are complete.** Phase 0 is the foundation: sign-in, roles, school isolation,
 > plans and feature switches, the activity log and the platform admin area. Phase 1 adds sessions and
 > terms, classes and arms, subjects, teacher assignments, staff records, students, families, guardians
 > and admissions. Phase 2 adds attendance: daily class registers, staff attendance, holidays, summaries
@@ -23,7 +23,9 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > administrative reports with filters (session, term, class, date range, student), on screen or downloaded as CSV
 > or PDF, and fuller dashboards for each role. Phase 9 prepares the launch: a security review, sign-in throttling,
 > database indexes and paged lists, a health check, backups with a tested restore, a first-run setup for
-> production, an in-app **Help** guide for every role and the [deployment guide](DEPLOY.md).
+> production, an in-app **Help** guide for every role and the [deployment guide](DEPLOY.md). Phase 10 adds the
+> **AI assistant** add-on: teachers and the principal can draft report-card comments from each student's results
+> and attendance, then check, edit and save them. Only first names and results are sent; see DEPLOY.md, step 4a.
 
 ## Demo accounts
 
@@ -262,7 +264,7 @@ Other commands:
     - every foreign key used for lookups has an index, and long lists (students, bills, payments, expenses,
       activity log) are paged.
 
-`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts`, `tests/payroll.test.ts`, `tests/promotion.test.ts`, `tests/reports.test.ts`, `tests/hardening.test.ts`, `tests/paging.test.ts` and `tests/help.test.ts` (152 tests) prove these rules against a real database:
+`tests/tenant-isolation.test.ts`, `tests/academics.test.ts`, `tests/attendance.test.ts`, `tests/results.test.ts` `tests/finance.test.ts`, `tests/messaging.test.ts`, `tests/payroll.test.ts`, `tests/promotion.test.ts`, `tests/reports.test.ts`, `tests/hardening.test.ts`, `tests/paging.test.ts`, `tests/help.test.ts` and `tests/ai.test.ts` (160 tests) prove these rules against a real database:
 cross-school reads and writes, forged contexts, suspended schools, plan changes, feature switches,
 activity-log tampering, session hijacking, lockout, teacher and parent scoping, exactly three terms per
 session, one current term, admission numbering, protected history, one active enrolment per student, and
@@ -308,3 +310,5 @@ tests/                       database security tests
 | **7 (done)** | Promotion rules, promotion decisions, graduation, moving to a new session, arrears on bills |
 | **8 (done)** | Reports (academic, financial, administrative) with CSV and PDF downloads, role dashboards |
 | **9 (done)** | Security review, sign-in throttling, indexes, paging, health check, backups and restore drill, production setup, in-app Help, deployment guide |
+| **10a (done)** | AI assistant add-on: report-card comment drafts for review, usage log, platform connection test |
+| 10b | AI import of old records (Excel/CSV and photos) with review before saving |

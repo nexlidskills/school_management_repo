@@ -207,6 +207,15 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "ai-comments", title: "Drafting comments with the AI assistant", roles: ["teacher", "school_admin"], feature: "ai_assist",
+    steps: [
+      "Results → the class → Comments and ratings. Under AI assistant, choose Draft class teacher's comments with AI (the principal can also draft the principal's comments).",
+      "The AI writes a draft only for students who have no comment yet, from their subject results, average, position and attendance. Only first names and results are sent.",
+      "Each draft appears in the comment box, marked AI draft. Read every one, make sure it is true for that student, and edit it in your own words.",
+      "Nothing is saved until you press Save comments and ratings. Discard drafts throws away the ones you do not want.",
+    ],
+  },
+  {
     id: "teacher-other", title: "Announcements, reports and payslips", roles: ["teacher"],
     steps: [
       "Announcements shows notices for staff. As a class teacher you can also send a notice to your class's parents.",

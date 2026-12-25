@@ -104,11 +104,40 @@ production URL only in `.env.production.local`, never in `.env.local`.
 
    Do **not** add `DATABASE_OWNER_URL` to Vercel.
 4. Deploy. Then open `https://<your-project>.vercel.app/api/health`. It should
-   show `{"status":"ok","database":"ok","schema":"0009_hardening.sql",...}`.
+   show `{"status":"ok","database":"ok","schema":"0010_ai_assistant.sql",...}`.
    A 503 means the website cannot reach the database as `sms_app`: check the
    user name (`sms_app.<project-ref>`), the password and the certificate.
 5. Sign in at `/login` with your platform administrator, change the password,
    and create the first real school under **Schools**.
+
+## 4a. The AI assistant (optional add-on)
+
+The AI assistant drafts report-card comments for teachers to check. It uses
+Anthropic's Claude API. Nothing else is needed outside Termly.
+
+1. Create an account at **console.anthropic.com**, add billing (a card and
+   some prepaid credit), then **API keys → Create key**. Copy the key once.
+   Never paste it into a chat, a document or the repository.
+2. Vercel → Settings → Environment Variables → add `ANTHROPIC_API_KEY` with
+   the key, **Production** only, marked **Sensitive**. Optional:
+   `TERMLY_AI_MODEL` to use a model other than the default.
+3. Redeploy. Then on the platform's **Schools** page, press **Test AI
+   connection**. It sends one tiny message (no school data) and says which
+   model answered.
+4. The AI assistant is in no plan. For each school that buys it, open the
+   school and switch **AI assistant** to *On*. Each school's monthly use
+   (requests, drafts, tokens) is shown on that school's page.
+
+What is sent: for each student without a comment, their first name, gender,
+subject totals and grades, average, position (if the school shows positions),
+attendance percentage and last term's average. Never surnames, admission
+numbers, birthdays, parents or fees. Drafts are kept separately and only
+become comments when the teacher edits and saves them. Anthropic does not use
+API data to train its models; with the default model, requests are kept by
+Anthropic for up to 30 days.
+
+Cost: roughly a few US cents per class per run. Each class can be drafted at
+most 6 times a day per comment type.
 
 ## 5. Custom domain
 

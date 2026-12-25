@@ -4,7 +4,10 @@ import { asc, eq, sql } from "drizzle-orm";
 import { requirePlatformAdmin } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
 import { memberships, plans, schools } from "@/lib/db/schema";
-import { Chip, PageHeader, Stat, StatRow, formatDate } from "@/components/ui";
+import { Chip, PageHeader, Section, Stat, StatRow, formatDate } from "@/components/ui";
+import { ActionForm } from "@/components/action-form";
+import { testAiConnection } from "@/app/actions/ai";
+import { AI_MODEL, aiConfigured } from "@/lib/ai/client";
 
 export const metadata: Metadata = { title: "Schools" };
 
@@ -56,6 +59,14 @@ export default async function PlatformHome() {
           </tbody>
         </table>
       </div>
+      <Section title="AI assistant">
+        <p className="mb-3 text-sm text-muted">
+          {aiConfigured()
+            ? <>Connected to the AI provider (model <code>{AI_MODEL}</code>). Switch the AI assistant on for each school that buys it, under that school&apos;s features.</>
+            : <>Not connected. Add <code>ANTHROPIC_API_KEY</code> to the website&apos;s environment variables in Vercel, then redeploy.</>}
+        </p>
+        <ActionForm action={testAiConnection} submit="Test AI connection" inline buttonClass="btn btn-ghost btn-sm" pendingLabel="Testing…" />
+      </Section>
     </>
   );
 }
