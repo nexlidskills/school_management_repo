@@ -72,7 +72,8 @@ export default async function StudentsPage({ searchParams }: PageProps<"/student
       <PageHeader
         title="Students"
         intro={me.membership.role === "teacher" ? "Students in the classes you teach." : `Every student of the school${data.session ? `, session ${data.session.name}` : ""}.`}
-        actions={canManage ? <><Link href="/students/import" className="btn btn-ghost">Import a list</Link><Link href="/students/new" className="btn">Admit a student</Link></> : null}
+        actions={canManage ? <><Link href="/students/import" className="btn btn-ghost">Import a list</Link><Link href="/students/new" className="btn">Admit a student</Link></>
+          : roleCan(me.membership.role, "students.submit") ? <Link href="/students/import" className="btn btn-ghost">Send your class list</Link> : null}
       />
       <StatRow>
         <Stat value={total} label="Active students" />

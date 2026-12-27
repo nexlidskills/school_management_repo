@@ -118,10 +118,11 @@ describe("phase 1: role scoping inside a school", () => {
     });
   });
 
-  it("the bursar sees every student but cannot change them or staff records", async () => {
+  it("the bursar sees and looks after every student, but cannot change staff records", async () => {
     await asApp(bursar(), S.GMS, async (c) => {
       expect((await c.query("select * from students")).rowCount).toBe(34);
-      expect((await c.query("update students set last_name = 'X'")).rowCount).toBe(0);
+      // Since the class-list approval change, bursars keep student records with the administrators.
+      expect((await c.query("update students set middle_name = middle_name")).rowCount).toBe(34);
       // Greenfield has payroll, so the bursar reads staff records (Phase 6), but still cannot change them.
       expect((await c.query("select * from staff")).rowCount).toBe(8);
       expect((await c.query("update staff set last_name = 'X'")).rowCount).toBe(0);
@@ -184,7 +185,8 @@ describe("phase 1: business rules in the database", () => {
       expect(s).toBe("GMS/STF/0009");
     });
     await asApp(bursar(), S.GMS, async (c) => {
-      expect((await attempt(c, "select app.next_number('admission', 2026)"))?.code).toBe("42501");
+      expect((await attempt(c, "select app.next_number('admission', 2026)"))).toBeNull();
+      expect((await attempt(c, "select app.next_number('staff', 0)"))?.code).toBe("42501");
     });
   });
 

@@ -1,8 +1,8 @@
-import { requireSchoolUser } from "@/lib/auth/session";
+import { importAccess } from "@/lib/import/access";
 
 /** An empty list with the headings Termly recognises. */
 export async function GET() {
-  await requireSchoolUser("students.manage");
+  if (!(await importAccess())) return new Response(null, { status: 404 });
   const csv = [
     "Surname,First name,Other names,Gender,Date of birth,Class,Admission no,Parent name,Parent phone,Parent email",
   ].join("\r\n") + "\r\n";

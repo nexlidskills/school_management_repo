@@ -207,12 +207,30 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
-    id: "import-students", title: "Importing old class lists", roles: ["school_admin"], feature: "academics",
+    id: "import-students", title: "Importing old class lists", roles: ["school_admin", "bursar"], feature: "academics",
     steps: [
       "Students → Import a list. Upload an Excel (.xlsx) or CSV file. Headings such as Surname, First name, Gender, Date of birth, Class, Parent name and Parent phone are recognised; one Excel tab per class works too. Download the template if you are starting a new list.",
       "With the AI assistant, you can also upload photos of the class register (one page per photo, flat and well lit).",
       "Every student appears in a table. Correct names, choose missing genders and classes, and remove rows you do not want. Rows marked in amber need a look: for example a gender the AI suggested from the first name, or handwriting it was unsure of.",
       "Press Import. All the rows are saved together into the current session, or none if a row still has a problem. Dates of birth, parents and photos can be added later on each student's page.",
+    ],
+  },
+  {
+    id: "class-lists-approve", title: "Approving class lists from teachers", roles: ["school_admin", "bursar"], feature: "academics",
+    steps: [
+      "Class teachers can send the list of their own class. When one is waiting, the dashboard says so: choose Review (or Students → Import a list → Class lists from teachers).",
+      "Open the list and check every row: names, gender and date of birth. Rows marked in amber may be a child the school already has. Correct anything by typing in the boxes.",
+      "Press Approve and admit. The students, their families and admission numbers are created together, in the teacher's class. Who sent and who approved is kept in the activity log.",
+      "If the list needs redoing, press Send back to the teacher and say why. Nothing is saved.",
+    ],
+  },
+  {
+    id: "class-list-send", title: "Sending your class list", roles: ["teacher"], feature: "academics",
+    steps: [
+      "Class teachers only: Dashboard → Send class list (or Students → Send your class list). Your class is already chosen; you cannot send a list for another class.",
+      "Upload an Excel or CSV list, or a photo of the register if your school has the AI assistant. Check and correct every row, add a note for the office if you like, then press Send for approval.",
+      "Nothing is saved as students until the principal, a school administrator or the bursar approves it. Until then you can open the list under Lists you have sent to correct it, or withdraw it.",
+      "If the office sends it back, the reason is shown. Correct the list and send it again.",
     ],
   },
   {

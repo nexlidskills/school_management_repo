@@ -20,6 +20,7 @@ export type Permission =
   | "audit.view"
   | "students.view"
   | "students.manage"
+  | "students.submit"
   | "academics.manage"
   | "promotion.manage"
   | "promotion.view"
@@ -59,11 +60,11 @@ const ALL_SCHOOL: Permission[] = [
 export const ROLE_PERMISSIONS: Record<SchoolRole, Permission[]> = {
   school_admin: ALL_SCHOOL,
   bursar: [
-    "dashboard.view", "students.view", "finance.view", "finance.manage",
+    "dashboard.view", "students.view", "students.manage", "finance.view", "finance.manage",
     "payments.reverse.request", "expenses.manage", "reports.financial", "announcements.view",
     "payroll.manage", "payslips.own",
   ],
-  teacher: ["dashboard.view", "students.view", "attendance.record", "attendance.view", "scores.enter", "results.review", "reports.academic",
+  teacher: ["dashboard.view", "students.view", "students.submit", "attendance.record", "attendance.view", "scores.enter", "results.review", "reports.academic",
     "announcements.view", "announcements.class", "payslips.own", "promotion.view"],
   parent: ["dashboard.view", "children.view", "announcements.view"],
 };

@@ -10,6 +10,7 @@ import { METHOD_LABELS, naira } from "@/lib/money";
 import { inbox } from "@/lib/messaging";
 import { monthLabel } from "@/lib/payroll";
 import { waitingDecisions } from "@/lib/promotion";
+import { pendingClassLists } from "@/lib/import/lists";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -135,7 +136,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       select id, period::text, net_kobo from payslips where id = any (app.my_payslip_ids()) order by period desc limit 1`))[0] ?? null : null;
     // End of session: the promotion list, for administrators in the third term.
     const promo = enabled.has("academics") && role === "school_admin" ? await waitingDecisions(tx) : null;
-    return { school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo, intake, payments, expensesRecent };
+    const classListsWaiting = academics && roleCan(role, "students.manage") ? await pendingClassLists(tx) : 0;
+    return { classListsWaiting, school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo, intake, payments, expensesRecent };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
@@ -166,6 +168,13 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             ))}
           </ul>
         </Section>
+      ) : null}
+
+      {data.classListsWaiting ? (
+        <Notice tone="warn">
+          {data.classListsWaiting} class list{data.classListsWaiting === 1 ? "" : "s"} from teachers {data.classListsWaiting === 1 ? "is" : "are"} waiting for approval.{" "}
+          <Link href="/students/import/lists" className="font-bold underline">Review</Link>
+        </Notice>
       ) : null}
 
       {data.term ? (
@@ -312,6 +321,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                         : <Link href={`/attendance/register?arm=${c.arm_id}&date=${data.att.day}`} className="btn btn-sm">Take register</Link>
                     ) : null}
                     <Link href={`/students?arm=${c.arm_id}`} className="btn btn-ghost btn-sm">Students</Link>
+                    {c.role.includes("Class teacher") ? <Link href="/students/import" className="btn btn-ghost btn-sm">Send class list</Link> : null}
                   </span>
                 </li>
               ))}

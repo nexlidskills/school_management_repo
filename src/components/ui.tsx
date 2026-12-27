@@ -38,6 +38,7 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
 const CHIP: Record<string, string> = {
   active: "chip-ok", trial: "chip-wait", suspended: "chip-bad", disabled: "chip-bad",
   on: "chip-ok", off: "", "add-on": "chip-wait", removed: "chip-bad",
+  pending: "chip-wait", approved: "chip-ok", rejected: "chip-bad", withdrawn: "",
 };
 export function Chip({ value, label }: { value: string; label?: string }) {
   return <span className={`chip ${CHIP[value] ?? ""}`}>{label ?? value.charAt(0).toUpperCase() + value.slice(1)}</span>;

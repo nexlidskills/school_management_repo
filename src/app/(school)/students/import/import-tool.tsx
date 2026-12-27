@@ -2,7 +2,10 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { importStudents, readStudentFile } from "@/app/actions/import";
+import { useRouter } from "next/navigation";
+import {
+  approveClassList, importStudents, readStudentFile, rejectClassList, submitClassList, updateClassList, withdrawClassList,
+} from "@/app/actions/import";
 import { emptyRow, type ImportRow } from "@/lib/import/students";
 
 type Arm = { id: number; label: string; students: number };
@@ -22,10 +25,25 @@ async function shrinkPhoto(file: File): Promise<File> {
   return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
 }
 
-export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session: string; ai: boolean; aiNote: string | null }) {
-  const [rows, setRows] = useState<ImportRow[]>([]);
+/**
+ * import: an administrator or bursar saves the students straight away.
+ * submit: a class teacher sends their own class's list for approval.
+ * review: an administrator or bursar checks a list a teacher sent, then approves or rejects it.
+ * edit: the teacher corrects a list they sent that is still waiting.
+ */
+export type ImportMode = "import" | "submit" | "review" | "edit";
+
+export function ImportTool({ arms, session, ai, aiNote, mode = "import", listId, initialRows, fixedArmId, canWithdraw }: {
+  arms: Arm[]; session: string; ai: boolean; aiNote: string | null;
+  mode?: ImportMode; listId?: number; initialRows?: ImportRow[]; fixedArmId?: number; canWithdraw?: boolean;
+}) {
+  const router = useRouter();
+  const STORE_KEY = mode === "import" ? STORE : mode === "submit" ? `${STORE}.submit` : null;
+  const oneClass = mode !== "import";
+  const [rows, setRows] = useState<ImportRow[]>(initialRows ?? []);
   const [sources, setSources] = useState<string[]>([]);
-  const [armId, setArmId] = useState<string>("");
+  const [armId, setArmId] = useState<string>(fixedArmId ? String(fixedArmId) : oneClass && arms.length === 1 ? String(arms[0].id) : "");
+  const [note, setNote] = useState("");
   const [order, setOrder] = useState("surname_first");
   const [messages, setMessages] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -36,21 +54,24 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
 
   // Keep the list while the person checks it, so a reload does not lose the work.
   useEffect(() => {
+    if (!STORE_KEY) return;
     try {
-      const s = JSON.parse(sessionStorage.getItem(STORE) ?? "null");
+      const s = JSON.parse(sessionStorage.getItem(STORE_KEY) ?? "null");
       // Restoring from the browser's storage can only happen after the first render.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (s?.rows?.length) { setRows(s.rows); setSources(s.sources ?? []); }
+      if (s?.rows?.length) { setRows(s.rows); setSources(s.sources ?? []); if (s.armId && oneClass) setArmId(s.armId); }
     } catch { /* ignore */ }
-  }, []);
+  }, [STORE_KEY, oneClass]);
   useEffect(() => {
-    if (rows.length) sessionStorage.setItem(STORE, JSON.stringify({ rows, sources }));
-    else sessionStorage.removeItem(STORE);
-  }, [rows, sources]);
+    if (!STORE_KEY) return;
+    if (rows.length) sessionStorage.setItem(STORE_KEY, JSON.stringify({ rows, sources, armId }));
+    else sessionStorage.removeItem(STORE_KEY);
+  }, [rows, sources, armId, STORE_KEY]);
 
   async function read(files: FileList | null) {
     if (!files?.length) return;
     setError(null); setDone(null);
+    if (oneClass && !armId) { setError("Choose the class first."); return; }
     const found: ImportRow[] = [];
     const notes: string[] = [];
     for (const [i, f] of [...files].entries()) {
@@ -72,6 +93,7 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
       }
     }
     setBusy(null);
+    if (oneClass) for (const r of found) r.arm_id = Number(armId);
     setRows((old) => [...old, ...found]);
     setMessages(notes);
     if (!found.length && notes.length) setError(notes.join(" "));
@@ -82,30 +104,68 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
     setRowErrors((e) => { const n = { ...e }; delete n[key]; return n; });
   };
 
+  const finish = (r: { ok?: string; error?: string; rowErrors?: Record<string, string> }, clear: boolean) => {
+    if (r.ok) {
+      setDone(r.ok); setRowErrors({});
+      if (clear) { setRows([]); setSources([]); setMessages([]); setNote(""); }
+      router.refresh();
+    } else {
+      setError(r.error ?? "That did not work. Please try again.");
+      setRowErrors(r.rowErrors ?? {});
+    }
+  };
+  const label = arms.find((a) => String(a.id) === armId)?.label ?? "";
+  const n = `${rows.length} student${rows.length === 1 ? "" : "s"}`;
+
   function save() {
-    if (!confirm(`Import ${rows.length} student(s) into ${session}?`)) return;
+    setError(null); setDone(null);
+    if (mode === "import") {
+      if (!confirm(`Import ${n} into ${session}?`)) return;
+      startSaving(async () => finish(await importStudents(JSON.stringify(rows), sources.join(", ")), true));
+    } else if (mode === "submit") {
+      if (!confirm(`Send ${n} in ${label} for approval?`)) return;
+      startSaving(async () => finish(await submitClassList(JSON.stringify(rows), sources.join(", "), Number(armId), note), true));
+    } else if (mode === "edit") {
+      startSaving(async () => finish(await updateClassList(listId!, JSON.stringify(rows)), false));
+    } else {
+      if (!confirm(`Approve and admit ${n} into ${label}, ${session}? This creates the students, families and admission numbers.`)) return;
+      startSaving(async () => {
+        const r = await approveClassList(listId!, JSON.stringify(rows));
+        finish(r, false);
+        if (r.ok) router.push("/students/import/lists?done=approved");
+      });
+    }
+  }
+  function reject() {
+    const why = prompt("Why are you sending this list back? The teacher will see this.");
+    if (why === null) return;
     setError(null);
     startSaving(async () => {
-      const r = await importStudents(JSON.stringify(rows), sources.join(", "));
-      if (r.ok) {
-        setDone(r.ok); setRows([]); setSources([]); setMessages([]); setRowErrors({});
-      } else {
-        setError(r.error ?? "The students could not be saved.");
-        setRowErrors(r.rowErrors ?? {});
-      }
+      const r = await rejectClassList(listId!, why);
+      finish(r, false);
+      if (r.ok) router.push("/students/import/lists?done=rejected");
+    });
+  }
+  function withdraw() {
+    if (!confirm("Withdraw this list? Nothing will be saved.")) return;
+    startSaving(async () => {
+      const r = await withdrawClassList(listId!);
+      finish(r, false);
+      if (r.ok) router.push("/students/import");
     });
   }
 
   const missingGender = rows.filter((r) => !r.gender).length;
   const guessed = rows.filter((r) => r.gender_guessed).length;
-  const noClass = rows.filter((r) => !r.arm_id).length;
+  const noClass = oneClass ? 0 : rows.filter((r) => !r.arm_id).length;
   const flagged = rows.filter((r) => r.notes.length).length;
 
   return (
     <>
       {done ? (
         <div role="status" className="my-3 rounded-lg bg-ok-bg px-4 py-3 text-sm text-teal">
-          {done} <Link href="/students" className="font-bold underline">See the students</Link>. You can add dates of birth, parents and photos on each student&apos;s page.
+          {done}{" "}
+          {mode === "import" ? <><Link href="/students" className="font-bold underline">See the students</Link>. You can add dates of birth, parents and photos on each student&apos;s page.</> : null}
         </div>
       ) : null}
       {error ? <div role="alert" className="my-3 rounded-lg bg-red-bg px-4 py-3 text-sm text-red">{error}</div> : null}
@@ -113,14 +173,30 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
       <section className="mb-6 rounded-lg border border-rule p-4">
         <h2 className="text-lg">1. Choose the list</h2>
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="block text-sm">
-            <span className="mb-1 block font-semibold">Class for these students</span>
-            <select className="input" value={armId} onChange={(e) => setArmId(e.target.value)}>
-              <option value="">Take it from the list</option>
-              {arms.map((a) => <option key={a.id} value={a.id}>{a.label} ({a.students} now)</option>)}
-            </select>
-            <span className="mt-1 block text-xs text-muted">If the list has a Class column, or one Excel tab per class, Termly uses that.</span>
-          </label>
+          {oneClass ? (
+            <label className="block text-sm">
+              <span className="mb-1 block font-semibold">Class</span>
+              {fixedArmId || arms.length === 1 ? (
+                <span className="input flex items-center bg-soft font-semibold">{label}</span>
+              ) : (
+                <select className="input" value={armId} disabled={rows.length > 0}
+                  onChange={(e) => setArmId(e.target.value)}>
+                  <option value="">Choose your class…</option>
+                  {arms.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                </select>
+              )}
+              <span className="mt-1 block text-xs text-muted">Every student in this list goes into {label || "this class"}.</span>
+            </label>
+          ) : (
+            <label className="block text-sm">
+              <span className="mb-1 block font-semibold">Class for these students</span>
+              <select className="input" value={armId} onChange={(e) => setArmId(e.target.value)}>
+                <option value="">Take it from the list</option>
+                {arms.map((a) => <option key={a.id} value={a.id}>{a.label} ({a.students} now)</option>)}
+              </select>
+              <span className="mt-1 block text-xs text-muted">If the list has a Class column, or one Excel tab per class, Termly uses that.</span>
+            </label>
+          )}
           <label className="block text-sm">
             <span className="mb-1 block font-semibold">Full names are written</span>
             <select className="input" value={order} onChange={(e) => setOrder(e.target.value)}>
@@ -149,7 +225,7 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
         <section className="mb-6">
           <div className="mb-3 flex flex-wrap items-end gap-3 border-b border-rule pb-2">
             <h2 className="flex-1 text-lg">2. Check and correct ({rows.length} student{rows.length === 1 ? "" : "s"})</h2>
-            <label className="text-sm">
+            {oneClass ? null : <label className="text-sm">
               <span className="mr-2">Put all in</span>
               <select className="input inline-block w-auto py-1" value="" onChange={(e) => {
                 const id = Number(e.target.value);
@@ -158,9 +234,11 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
                 <option value="">Choose a class…</option>
                 {arms.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
               </select>
-            </label>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRows((rs) => [...rs, emptyRow(Number(armId) || null)])}>Add a row</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (confirm("Clear the whole list? Nothing has been saved.")) { setRows([]); setSources([]); setMessages([]); } }}>Clear the list</button>
+            </label>}
+            <button type="button" className="btn btn-ghost btn-sm" disabled={oneClass && !armId} onClick={() => setRows((rs) => [...rs, emptyRow(Number(armId) || null)])}>Add a row</button>
+            {mode === "import" || mode === "submit" ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (confirm("Clear the whole list? Nothing has been saved.")) { setRows([]); setSources([]); setMessages([]); } }}>Clear the list</button>
+            ) : null}
           </div>
           <p className="mb-3 text-sm text-muted">
             Correct anything that is wrong by typing in the boxes. Rows marked in amber need a look.
@@ -176,7 +254,7 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
               </thead>
               <tbody>
                 {rows.map((r, i) => {
-                  const warn = r.notes.length > 0 || !r.gender || r.gender_guessed || !r.arm_id;
+                  const warn = r.notes.length > 0 || !r.gender || r.gender_guessed || (!oneClass && !r.arm_id);
                   const err = rowErrors[r.key];
                   const cell = "input min-h-0 px-2 py-1 text-sm";
                   const w = (cls: string) => `${cell} ${cls}`;
@@ -195,10 +273,11 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
                       </td>
                       <td><input aria-label={`Row ${i + 1} date of birth`} type="date" className={w("w-40")} value={r.date_of_birth} onChange={(e) => update(r.key, { date_of_birth: e.target.value })} /></td>
                       <td>
+                        {oneClass ? <span className="block min-w-28 text-sm">{label}</span> : (
                         <select aria-label={`Row ${i + 1} class`} className={w("min-w-40")} value={r.arm_id ?? ""} onChange={(e) => update(r.key, { arm_id: Number(e.target.value) || null })}>
                           <option value="">Choose…</option>
                           {arms.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-                        </select>
+                        </select>)}
                         {r.class_text ? <span className="block text-xs text-muted">List: {r.class_text}</span> : null}
                       </td>
                       <td><input aria-label={`Row ${i + 1} admission number`} className={w("w-36")} value={r.admission_no} maxLength={30} placeholder="Automatic" onChange={(e) => update(r.key, { admission_no: e.target.value })} /></td>
@@ -221,11 +300,26 @@ export function ImportTool({ arms, session, ai, aiNote }: { arms: Arm[]; session
               </tbody>
             </table>
           </div>
+          {mode === "submit" ? (
+            <label className="mt-4 block max-w-xl text-sm">
+              <span className="mb-1 block font-semibold">Note for the office (optional)</span>
+              <input className="input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Two new pupils joined this week" />
+            </label>
+          ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" className="btn" disabled={saving || !!busy} onClick={save}>
-              {saving ? "Saving…" : `Import ${rows.length} student${rows.length === 1 ? "" : "s"}`}
+            <button type="button" className="btn" disabled={saving || !!busy || (oneClass && !armId)} onClick={save}>
+              {saving ? "Saving…" : mode === "import" ? `Import ${n}` : mode === "submit" ? `Send ${n} for approval`
+                : mode === "edit" ? "Save changes" : `Approve and admit ${n}`}
             </button>
-            <span className="text-sm text-muted">They are admitted into the current session, {session}, all together. If any row has a problem, nothing is saved until it is fixed.</span>
+            {mode === "review" ? <button type="button" className="btn btn-ghost" disabled={saving} onClick={reject}>Send back to the teacher</button> : null}
+            {mode === "edit" && canWithdraw ? <button type="button" className="btn btn-ghost" disabled={saving} onClick={withdraw}>Withdraw the list</button> : null}
+            <span className="text-sm text-muted">
+              {mode === "import" ? `They are admitted into the current session, ${session}, all together. If any row has a problem, nothing is saved until it is fixed.`
+                : mode === "submit" ? "Nothing is saved as students yet. The principal, a school administrator or the bursar checks the list and approves it."
+                : mode === "edit" ? "The list is still waiting for approval. You can correct it until it is approved."
+                : `Approving creates the students in ${session}, with families and admission numbers, all together.`}
+            </span>
           </div>
         </section>
       ) : null}

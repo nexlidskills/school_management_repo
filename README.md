@@ -30,6 +30,9 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > register with the AI assistant, check and correct every row, then save them all together.
 > Each school can set its own **logo and colour** (School settings → Logo and colour, or from the platform); they
 > show in the side menu and on report cards, bills, receipts, statements, payslips and report PDFs.
+> Class teachers can **send their own class list for approval**; the principal, a school administrator or the bursar
+> checks it and approves it, and only then are the students admitted. Bursars look after student records with the
+> school administrators.
 
 ## Demo accounts
 
@@ -40,7 +43,7 @@ schools are fictional.
 |---|---|---|
 | Platform administrator | `platform@termly.example` | All schools, plans, feature switches, suspending a school |
 | Principal, Greenfield (Premium plan) | `principal@greenfield.example` | Full school administration |
-| Bursar, Greenfield | `bursar@greenfield.example` | Finance-only menu |
+| Bursar, Greenfield | `bursar@greenfield.example` | Finance, plus student records and class-list approval |
 | Teachers, Greenfield | `ngozi.okafor@greenfield.example`, `tunde.bakare@greenfield.example` | Teacher menu; each sees only the students of the arms they teach |
 | Parent, Greenfield | `0803 555 0111` (phone) or `eze.family@example.com` | Signing in with a phone number |
 | Parent at **two** schools | `adeyemi.family@example.com` | One login, chooses a school, sees each one separately |
