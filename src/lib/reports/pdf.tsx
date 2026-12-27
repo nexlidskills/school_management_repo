@@ -1,5 +1,6 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer, type Styles } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer, type Styles } from "@react-pdf/renderer";
+import { DEFAULT_PDF_BRAND, type PdfBrand } from "@/lib/branding";
 import { display, type Kind, type ReportTable } from "./engine";
 
 const TEAL = "#0b5d63";
@@ -33,7 +34,7 @@ function widths(t: ReportTable) {
 }
 
 /** Any report as an A4 landscape table with the school, filters, totals and notes. */
-export async function reportPdf(school: string, title: string, t: ReportTable, generatedBy: string) {
+export async function reportPdf(school: string, title: string, t: ReportTable, generatedBy: string, brand: PdfBrand = DEFAULT_PDF_BRAND) {
   const w = widths(t);
   const size = t.columns.length > 14 ? 6.5 : t.columns.length > 10 ? 7.5 : 8.5;
   const now = new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date());
@@ -49,12 +50,14 @@ export async function reportPdf(school: string, title: string, t: ReportTable, g
   const doc = (
     <Document title={`${title} – ${t.subtitle}`} author={school}>
       <Page size="A4" orientation="landscape" style={st.page}>
-        <View style={st.head} fixed>
-          <View>
-            <Text style={st.school}>{school}</Text>
+        <View style={[st.head, { borderBottomColor: brand.accent }]} fixed>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          {brand.logo ? <Image src={brand.logo} style={{ width: 34, height: 34, objectFit: "contain", marginRight: 6 }} /> : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[st.school, { color: brand.accent }]}>{school}</Text>
             <Text style={st.muted}>{t.subtitle}</Text>
           </View>
-          <Text style={st.title}>{title}</Text>
+          <Text style={[st.title, { color: brand.accent }]}>{title}</Text>
         </View>
         {row(t.columns.map((c) => c.label + (c.kind === "money" ? " (NGN)" : "")), "h", st.th, true)}
         {t.rows.map((r, i) => row(r, i))}

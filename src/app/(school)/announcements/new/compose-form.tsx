@@ -42,7 +42,7 @@ export function ComposeForm({ admin, arms, students, draft, connected }: {
           <div className="grid gap-1 sm:grid-cols-2">
             {AUDIENCES.map(([v, l]) => (
               <label key={v} className="flex min-h-[38px] items-center gap-2 text-sm">
-                <input type="radio" name="audience" value={v} checked={audience === v} onChange={() => setAudience(v)} className="size-4 accent-[#0b5d63]" />
+                <input type="radio" name="audience" value={v} checked={audience === v} onChange={() => setAudience(v)} className="size-4 accent-teal" />
                 {l}
               </label>
             ))}
@@ -58,7 +58,7 @@ export function ComposeForm({ admin, arms, students, draft, connected }: {
               {arms.map((a) => (
                 <label key={a.id} className="flex min-h-[38px] items-center gap-2 text-sm">
                   <input type="checkbox" name="arm" value={a.id} defaultChecked={draft?.arms.includes(a.id) ?? arms.length === 1}
-                    className="size-4 accent-[#0b5d63]" />
+                    className="size-4 accent-teal" />
                   {a.label}{a.students !== undefined ? <span className="text-muted">({a.students})</span> : null}
                 </label>
               ))}
@@ -85,7 +85,7 @@ export function ComposeForm({ admin, arms, students, draft, connected }: {
         </label>
         {OUTSIDE.map(([v, l]) => (
           <label key={v} className="flex min-h-[38px] items-center gap-2 text-sm">
-            <input type="checkbox" name={`ch_${v}`} defaultChecked={draft?.channels.includes(v)} className="size-4 accent-[#0b5d63]" />
+            <input type="checkbox" name={`ch_${v}`} defaultChecked={draft?.channels.includes(v)} className="size-4 accent-teal" />
             {l}
             {connected.includes(v) ? null : <span className="text-xs text-muted">no {l === "Email" ? "email" : l} provider connected yet: it will be recorded as not sent</span>}
           </label>

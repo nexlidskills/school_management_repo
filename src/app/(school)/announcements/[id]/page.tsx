@@ -67,7 +67,7 @@ export default async function AnnouncementPage({ params, searchParams }: PagePro
         <Notice tone="warn">Withdrawn by {a.withdrawn_by_name} on {formatDateTime(a.withdrawn_at)}: {a.withdraw_reason}</Notice>
       ) : null}
 
-      <article className="mb-8 rounded-lg border border-rule bg-white p-5">
+      <article className="mb-8 rounded-lg border border-rule bg-bg p-5">
         <Body text={a.body} />
       </article>
 

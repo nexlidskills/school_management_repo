@@ -127,7 +127,7 @@ export function TextArea({ label, name, defaultValue, required, rows = 3, hint }
 export function Check({ label, name, defaultChecked, value = "on" }: { label: string; name: string; defaultChecked?: boolean; value?: string }) {
   return (
     <label className="flex min-h-[42px] items-center gap-2 text-sm">
-      <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="size-4 accent-[#0b5d63]" />
+      <input type="checkbox" name={name} value={value} defaultChecked={defaultChecked} className="size-4 accent-teal" />
       {label}
     </label>
   );

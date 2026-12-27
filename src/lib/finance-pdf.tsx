@@ -1,5 +1,6 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import type { PdfBrand } from "@/lib/branding";
 import { METHOD_LABELS, nairaPlain as m } from "@/lib/money";
 import type { AllocationRow, Arrears, InvoiceDetail, LineRow, PaymentRow, StatementLine, Account } from "@/lib/finance";
 import type { PayslipDetail, PayslipLine } from "@/lib/payroll";
@@ -30,7 +31,7 @@ const st = StyleSheet.create({
   foot: { position: "absolute", bottom: 24, left: 32, right: 32, fontSize: 7, color: MUTED, borderTopWidth: 1, borderTopColor: RULE, paddingTop: 4 },
 });
 
-export type SchoolHeader = { name: string; address: string; phone: string; email: string; motto: string };
+export type SchoolHeader = { name: string; address: string; phone: string; email: string; motto: string; brand?: PdfBrand };
 
 const date = (d: string | null | undefined) =>
   d ? new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" }).format(new Date(d)) : "—";
@@ -38,14 +39,16 @@ const now = () => new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeSt
 
 function Head({ s, title, no }: { s: SchoolHeader; title: string; no: string }) {
   return (
-    <View style={st.head}>
-      <View>
-        <Text style={st.school}>{s.name}</Text>
+    <View style={[st.head, s.brand ? { borderBottomColor: s.brand.accent } : {}]}>
+      {/* eslint-disable-next-line jsx-a11y/alt-text */}
+      {s.brand?.logo ? <Image src={s.brand.logo} style={{ width: 46, height: 46, objectFit: "contain", marginRight: 8 }} /> : null}
+      <View style={{ flex: 1 }}>
+        <Text style={[st.school, s.brand ? { color: s.brand.accent } : {}]}>{s.name}</Text>
         <Text style={st.muted}>{s.address}</Text>
         <Text style={st.muted}>{[s.phone, s.email].filter(Boolean).join(" · ")}</Text>
       </View>
       <View>
-        <Text style={st.doc}>{title}</Text>
+        <Text style={[st.doc, s.brand ? { color: s.brand.accent } : {}]}>{title}</Text>
         <Text style={[st.bold, { textAlign: "right" }]}>{no}</Text>
       </View>
     </View>

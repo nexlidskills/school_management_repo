@@ -4,6 +4,8 @@ import { unreadCount } from "@/lib/messaging";
 import { MODULES, canUseModule, moduleHref } from "@/lib/features";
 import { ROLE_LABELS, roleCan } from "@/lib/permissions";
 import { Shell } from "@/components/shell";
+import { brandFor } from "@/lib/branding";
+import { brandCss } from "@/lib/branding-colors";
 import type { NavItem } from "@/components/nav-links";
 
 export default async function SchoolLayout({ children }: LayoutProps<"/">) {
@@ -27,8 +29,12 @@ export default async function SchoolLayout({ children }: LayoutProps<"/">) {
   if (roleCan(role, "audit.view")) nav.push({ href: "/activity", label: "Activity log" });
   nav.push({ href: "/help", label: "Help" });
 
+  const brand = await brandFor(me.userId, me.membership.schoolId);
+
   return (
     <Shell
+      school={{ name: me.membership.schoolName, logoUrl: brand.logoVersion ? `/school-logo?v=${brand.logoVersion}` : null }}
+      brandCss={brandCss(brand.color)}
       brandSub={me.membership.schoolName}
       nav={nav}
       userName={me.fullName}

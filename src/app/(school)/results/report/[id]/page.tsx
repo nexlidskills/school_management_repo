@@ -10,6 +10,7 @@ import { reportCardVersion } from "@/lib/results";
 import { Notice, formatDateTime } from "@/components/ui";
 import { BackLink } from "../../tabs";
 import { ReportCard } from "../report-card";
+import { brandFor } from "@/lib/branding";
 
 export const metadata: Metadata = { title: "Report card" };
 
@@ -31,6 +32,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/r
   if (!card) notFound();
   const s = card.snapshot;
   const isParent = me.membership.role === "parent";
+  const brand = await brandFor(me.userId, me.membership.schoolId);
   const q = card.version === card.latest_version ? "" : `?v=${card.version}`;
 
   return (
@@ -52,7 +54,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/r
           ) : null}
         </p>
       </div>
-      <ReportCard s={s} />
+      <ReportCard s={s} logoUrl={brand.logoVersion ? `/school-logo?v=${brand.logoVersion}` : null} />
     </>
   );
 }

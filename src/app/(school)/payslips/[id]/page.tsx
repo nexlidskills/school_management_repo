@@ -69,7 +69,7 @@ export default async function PayslipPage({ params }: PageProps<"/payslips/[id]"
         </Section>
       </div>
 
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 rounded-lg border border-rule bg-white p-4">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 paper rounded-lg border border-rule p-4">
         <div className="text-sm">
           <p>{p.bank_name ? <>Paid into <b>{p.bank_name}</b> {p.account_number ? `******${p.account_number.slice(-4)}` : ""} ({p.account_name})</> : "No bank account on record"}</p>
           <p className="text-muted">{p.paid_on ? `Paid on ${formatDate(p.paid_on)}${p.pay_method ? ` by ${(METHOD_LABELS[p.pay_method] ?? p.pay_method).toLowerCase()}` : ""}` : "Not yet paid"}</p>

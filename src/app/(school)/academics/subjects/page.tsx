@@ -71,7 +71,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/academi
                           return (
                             <div key={s.id} className="flex items-center justify-between gap-2 border-b border-rule py-1.5 text-sm">
                               <label className="flex items-center gap-2">
-                                <input type="checkbox" name="subject" value={s.id} defaultChecked={!!o} className="size-4 accent-[#0b5d63]" />
+                                <input type="checkbox" name="subject" value={s.id} defaultChecked={!!o} className="size-4 accent-teal" />
                                 {s.name}
                               </label>
                               <label className="flex items-center gap-1 text-xs text-muted">

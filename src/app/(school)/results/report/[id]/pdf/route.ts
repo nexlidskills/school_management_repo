@@ -4,6 +4,7 @@ import { parseId } from "@/lib/ids";
 import { roleCan } from "@/lib/permissions";
 import { reportCardVersion } from "@/lib/results";
 import { reportPdf } from "@/lib/report-pdf";
+import { pdfBrand } from "@/lib/branding";
 
 /**
  * A published report card as PDF. Row-Level Security decides who may read it
@@ -17,9 +18,13 @@ export async function GET(req: Request, ctx: RouteContext<"/results/report/[id]/
   if (!roleCan(role, "scores.enter") && !roleCan(role, "children.view")) return new Response(null, { status: 404 });
   if (!(await getSchoolFeatures(me.membership.schoolId)).has("results")) return new Response(null, { status: 404 });
   const version = parseId(new URL(req.url).searchParams.get("v"));
-  const card = await withContext(contextOf(me), (tx) => reportCardVersion(tx, id, version));
-  if (!card) return new Response(null, { status: 404 });
-  const pdf = await reportPdf(card.snapshot);
+  const got = await withContext(contextOf(me), async (tx) => {
+    const card = await reportCardVersion(tx, id, version);
+    return card ? { card, brand: await pdfBrand(tx) } : null;
+  });
+  if (!got) return new Response(null, { status: 404 });
+  const { card } = got;
+  const pdf = await reportPdf(card.snapshot, got.brand);
   const s = card.snapshot;
   const name = `${s.student.name} ${s.term.name} ${s.term.session}${card.version > 1 ? ` v${card.version}` : ""}`.replace(/[^A-Za-z0-9]+/g, "-");
   return new Response(new Uint8Array(pdf), {

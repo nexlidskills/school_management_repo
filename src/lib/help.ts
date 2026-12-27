@@ -225,6 +225,15 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "branding", title: "Your school's logo and colour", roles: ["school_admin"],
+    steps: [
+      "School settings → Logo and colour. Pick one of the colours or choose Any colour, then choose your logo file (PNG with a transparent background looks best; JPEG also works).",
+      "The preview shows how the side menu and documents will look. Press Save logo and colour.",
+      "Your logo and school name then show in the side menu for all your staff and parents, and on report cards, bills, receipts, statements, payslips and downloaded reports.",
+      "Termly makes the colour a little darker or lighter where needed so writing stays easy to read. Choose Termly teal to go back to the default, or tick Remove the logo.",
+    ],
+  },
+  {
     id: "teacher-other", title: "Announcements, reports and payslips", roles: ["teacher"],
     steps: [
       "Announcements shows notices for staff. As a class teacher you can also send a notice to your class's parents.",

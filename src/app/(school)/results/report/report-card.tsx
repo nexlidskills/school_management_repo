@@ -2,15 +2,19 @@ import { fmtScore, ordinal, SKILL_LABELS, TRAIT_SCALE, type Snapshot } from "@/l
 import { formatDate } from "@/components/ui";
 
 /** A published report card, drawn from its stored snapshot (never from live data). */
-export function ReportCard({ s }: { s: Snapshot }) {
+export function ReportCard({ s, logoUrl }: { s: Snapshot; logoUrl?: string | null }) {
   const a = s.assessment;
   const affective = s.traits.filter((t) => t.kind === "affective");
   const psycho = s.traits.filter((t) => t.kind === "psychomotor");
   const domains = [...new Set(s.skills.map((x) => x.domain))];
   return (
-    <article className="report-card mx-auto max-w-4xl rounded-lg border border-rule bg-white p-4 sm:p-8">
-      <header className="mb-4 border-b-[3px] border-teal pb-3 text-center">
-        <h2 className="text-2xl">{s.school.name}</h2>
+    <article className="paper report-card mx-auto max-w-4xl rounded-lg border border-rule p-4 sm:p-8">
+      <header className="relative mb-4 border-b-[3px] border-teal pb-3 text-center">
+        {logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logoUrl} alt={`${s.school.name} logo`} className="mx-auto mb-2 h-16 w-16 object-contain sm:absolute sm:top-0 sm:left-0 sm:m-0 sm:h-20 sm:w-20" />
+        ) : null}
+        <h2 className="text-2xl text-teal">{s.school.name}</h2>
         <p className="text-sm text-muted">{s.school.address}{s.school.phone ? ` · ${s.school.phone}` : ""}{s.school.email ? ` · ${s.school.email}` : ""}</p>
         {s.school.motto ? <p className="text-sm italic text-muted">“{s.school.motto}”</p> : null}
         <p className="mt-2 font-semibold uppercase tracking-wide">{s.term.name} report, {s.term.session} session</p>

@@ -15,6 +15,7 @@
   --red: #b3261e;
   --red-bg: #fde7e5;
   --ok-bg: #e2f1f1;
+  --brand-print: #0b5d63;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -96,3 +97,12 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 700; line-height: 1.1;
 .mark-opt input:checked + .mark-absent { background: var(--red-bg); color: var(--red); border-color: var(--red); }
 .mark-opt input:checked + .mark-late { background: var(--amber-bg); color: var(--amber); border-color: var(--amber); }
 .mark-opt input:checked + .mark-excused { background: var(--soft); color: var(--ink); border-color: var(--ink); }
+
+/* Paper documents (report cards, payslips) stay black on white in the dark theme too,
+   in the school's colour, as they print. */
+.paper {
+  --bg: #ffffff; --ink: #14161a; --muted: #5a636b; --rule: #e3e6e8; --soft: #f3f6f6;
+  --teal: var(--brand-print); --teal-ink: #ffffff;
+  --amber: #8f5400; --amber-bg: #fff3dc; --red: #b3261e; --red-bg: #fde7e5; --ok-bg: #e2f1f1;
+  background: var(--bg); color: var(--ink); color-scheme: light;
+}

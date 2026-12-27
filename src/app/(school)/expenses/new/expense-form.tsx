@@ -17,7 +17,7 @@ export function ExpenseForm({ today, categories, methods }: { today: string; cat
       <Field label="Paid to" name="payee" placeholder="e.g. Total Energies, Ikeja" />
       <Field label="Amount (₦)" name="amount" required inputMode="numeric" placeholder="e.g. 520,000" />
       <label className="flex min-h-[42px] items-center gap-2 text-sm sm:col-span-2">
-        <input type="checkbox" name="paid" checked={paid} onChange={(e) => setPaid(e.target.checked)} className="size-4 accent-[#0b5d63]" />
+        <input type="checkbox" name="paid" checked={paid} onChange={(e) => setPaid(e.target.checked)} className="size-4 accent-teal" />
         Already paid (untick for a supplier&apos;s bill still to pay)
       </label>
       {paid ? (

@@ -28,6 +28,8 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > and attendance, then check, edit and save them. Only first names and results are sent; see DEPLOY.md, step 4a.
 > Schools can also **import old class lists** (Students → Import a list) from Excel or CSV, or from photos of the
 > register with the AI assistant, check and correct every row, then save them all together.
+> Each school can set its own **logo and colour** (School settings → Logo and colour, or from the platform); they
+> show in the side menu and on report cards, bills, receipts, statements, payslips and report PDFs.
 
 ## Demo accounts
 

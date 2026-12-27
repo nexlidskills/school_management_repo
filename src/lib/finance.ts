@@ -1,4 +1,5 @@
 import "server-only";
+import { pdfBrand } from "@/lib/branding";
 import { sql } from "drizzle-orm";
 import { one, rows, type Tx } from "@/lib/db";
 import { parseId } from "@/lib/ids";
@@ -358,8 +359,10 @@ export async function childBalances(tx: Tx) {
 
 /** School details for receipts and statements. */
 export async function schoolHeader(tx: Tx) {
-  return (await one<{ name: string; address: string; phone: string; email: string; motto: string }>(tx, sql`
+  const brand = await pdfBrand(tx);
+  const h = (await one<{ name: string; address: string; phone: string; email: string; motto: string }>(tx, sql`
     select name, concat_ws(', ', nullif(address, ''), nullif(city, ''), nullif(state, '')) as address, coalesce(phone, '') as phone, coalesce(email::text, '') as email,
            coalesce(motto, '') as motto
     from schools where id = app.current_school_id()`))!;
+  return { ...h, brand };
 }

@@ -47,6 +47,7 @@ export const schools = pgTable("schools", {
   status: text("status").notNull().default("trial"),
   planId: ref("plan_id").notNull(),
   subscriptionEndsOn: date("subscription_ends_on"),
+  brandColor: text("brand_color"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

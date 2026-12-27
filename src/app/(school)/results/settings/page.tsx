@@ -34,7 +34,7 @@ function SchemeForm({ s }: { s?: Scheme }) {
                 <td><input name={`c_name_${i}`} defaultValue={c?.name ?? ""} aria-label={`Component ${i + 1} name`} className="input min-h-9 py-1" placeholder={i === 0 ? "First continuous assessment" : ""} /></td>
                 <td><input name={`c_short_${i}`} defaultValue={c?.short_name ?? ""} aria-label={`Component ${i + 1} short name`} maxLength={8} className="input min-h-9 w-24 py-1" placeholder={i === 0 ? "CA1" : ""} /></td>
                 <td><input name={`c_max_${i}`} defaultValue={c?.max_score ?? ""} aria-label={`Component ${i + 1} maximum`} inputMode="numeric" className="input min-h-9 w-20 py-1" /></td>
-                <td><input type="checkbox" name={`c_exam_${i}`} defaultChecked={c?.is_exam} aria-label={`Component ${i + 1} is the exam`} className="size-4 accent-[#0b5d63]" /></td>
+                <td><input type="checkbox" name={`c_exam_${i}`} defaultChecked={c?.is_exam} aria-label={`Component ${i + 1} is the exam`} className="size-4 accent-teal" /></td>
               </tr>
             ))}
           </tbody>

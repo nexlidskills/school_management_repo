@@ -5,6 +5,8 @@ import { withContext } from "@/lib/db";
 import { plans, schools } from "@/lib/db/schema";
 import { PageHeader, Section, Chip, formatDate } from "@/components/ui";
 import { ProfileForm } from "./profile-form";
+import { BrandingForm } from "@/components/branding-form";
+import { brandFor } from "@/lib/branding";
 
 export const metadata: Metadata = { title: "School settings" };
 
@@ -18,11 +20,18 @@ export default async function SchoolSettings() {
     tx.select({ school: schools, planName: plans.name }).from(schools).innerJoin(plans, eq(plans.id, schools.planId))
       .where(eq(schools.id, me.membership.schoolId)),
   );
+  const brand = await brandFor(me.userId, me.membership.schoolId);
   return (
     <>
       <PageHeader title="School settings" intro="These details appear on report cards, receipts and letters." />
       <div className="grid gap-x-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Section title="Contact details"><ProfileForm school={s.school} /></Section>
+        <div>
+          <Section title="Contact details"><ProfileForm school={s.school} /></Section>
+          <Section title="Logo and colour">
+            <p className="mb-3 text-sm text-muted">Your logo and colour appear in Termly for your staff and parents, and on report cards, receipts, statements and payslips.</p>
+            <BrandingForm schoolName={s.school.name} color={brand.color} logoUrl={brand.logoVersion ? `/school-logo?v=${brand.logoVersion}` : null} />
+          </Section>
+        </div>
         <Section title="Account">
           <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted">School name</dt><dd>{s.school.name}</dd>

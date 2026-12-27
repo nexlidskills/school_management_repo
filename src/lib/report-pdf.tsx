@@ -1,5 +1,6 @@
 import "server-only";
-import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { DEFAULT_PDF_BRAND, type PdfBrand } from "@/lib/branding";
 import { fmtScore, ordinal, SKILL_LABELS, TRAIT_SCALE, type Snapshot } from "@/lib/results";
 
 const TEAL = "#0b5d63";
@@ -42,7 +43,7 @@ function Row({ cells, widths, header = false, left = [0] }: { cells: (string | n
   );
 }
 
-function ReportPdf({ s }: { s: Snapshot }) {
+function ReportPdf({ s, brand }: { s: Snapshot; brand: PdfBrand }) {
   const a = s.assessment;
   const compW = a.components.length;
   // Subject 22%, components share 30%, then total, grade, remark, position, avg, high, low.
@@ -57,11 +58,16 @@ function ReportPdf({ s }: { s: Snapshot }) {
   return (
     <Document title={`${s.student.name} – ${s.term.name} ${s.term.session}`} author={s.school.name}>
       <Page size="A4" style={st.page}>
-        <View style={st.head}>
-          <Text style={st.school}>{s.school.name}</Text>
-          <Text style={st.muted}>{[s.school.address, s.school.phone, s.school.email].filter(Boolean).join(" · ")}</Text>
-          {s.school.motto ? <Text style={st.muted}>“{s.school.motto}”</Text> : null}
-          <Text style={st.title}>{s.term.name.toUpperCase()} REPORT, {s.term.session} SESSION</Text>
+        <View style={[st.head, { borderBottomColor: brand.accent, flexDirection: "row", gap: 10 }]}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text */}
+          {brand.logo ? <Image src={brand.logo} style={{ width: 56, height: 56, objectFit: "contain" }} /> : null}
+          <View style={{ flex: 1, alignItems: "center" }}>
+            <Text style={[st.school, { color: brand.accent }]}>{s.school.name}</Text>
+            <Text style={st.muted}>{[s.school.address, s.school.phone, s.school.email].filter(Boolean).join(" · ")}</Text>
+            {s.school.motto ? <Text style={st.muted}>“{s.school.motto}”</Text> : null}
+            <Text style={st.title}>{s.term.name.toUpperCase()} REPORT, {s.term.session} SESSION</Text>
+          </View>
+          {brand.logo ? <View style={{ width: 56 }} /> : null}
         </View>
 
         <View style={st.grid}>
@@ -86,7 +92,7 @@ function ReportPdf({ s }: { s: Snapshot }) {
                 ]} />
               ))}
             </View>
-            <View style={st.summary}>
+            <View style={[st.summary, { borderTopColor: brand.accent }]}>
               {([
                 ["Subjects", String(s.summary.subjects_taken ?? "—")], ["Total score", fmtScore(s.summary.total)],
                 ["Average", `${fmtScore(s.summary.average, 2)}${s.summary.grade ? ` (${s.summary.grade})` : ""}`],
@@ -137,6 +143,6 @@ function ReportPdf({ s }: { s: Snapshot }) {
   );
 }
 
-export async function reportPdf(s: Snapshot): Promise<Buffer> {
-  return renderToBuffer(<ReportPdf s={s} />);
+export async function reportPdf(s: Snapshot, brand: PdfBrand = DEFAULT_PDF_BRAND): Promise<Buffer> {
+  return renderToBuffer(<ReportPdf s={s} brand={brand} />);
 }

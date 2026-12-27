@@ -20,7 +20,7 @@ export default async function ChildrenPage() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {children.map((c) => (
               <li key={c.id}>
-                <Link href={`/children/${c.id}`} className="block rounded-lg border border-rule bg-white p-4 hover:border-teal">
+                <Link href={`/children/${c.id}`} className="block rounded-lg border border-rule bg-bg p-4 hover:border-teal">
                   <b className="text-lg">{studentName(c)}</b>
                   <span className="block text-sm">{c.arm ?? (c.status === "active" ? "Not in a class yet" : `Left the school (${c.status})`)}</span>
                   <span className="block text-sm text-muted">{c.admission_no}</span>

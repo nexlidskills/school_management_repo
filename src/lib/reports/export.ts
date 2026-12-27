@@ -5,6 +5,7 @@ import { audit } from "@/lib/audit";
 import { canRun, exportName, missingFeatures, resolveFilters, schoolName, toCsv, type Params } from "./engine";
 import { reportBySlug } from "./defs";
 import { reportPdf } from "./pdf";
+import { pdfBrand } from "@/lib/branding";
 
 /**
  * Downloads a report as CSV or PDF. The same checks as the page run on the
@@ -25,12 +26,13 @@ export async function exportReport(req: Request, slug: string, format: "csv" | "
     if (filters.missing.length) return null;
     const table = await def.run(tx, filters, { role: user.membership.role, features });
     const school = await schoolName(tx);
+    const brand = format === "pdf" ? await pdfBrand(tx) : undefined;
     await audit(tx, user, {
       schoolId: user.membership.schoolId, action: "report.exported", entityType: "report", entityId: def.slug,
       summary: `Downloaded ${def.title} (${format.toUpperCase()}): ${table.subtitle}`,
       changes: { report: def.slug, format, filters: sp, rows: table.rows.length },
     });
-    return { table, school };
+    return { table, school, brand };
   });
   if (!out) return new Response("Choose the report's filters first.", { status: 400 });
   const name = exportName(def.title, out.table);
@@ -44,7 +46,7 @@ export async function exportReport(req: Request, slug: string, format: "csv" | "
       },
     });
   }
-  const buf = await reportPdf(out.school, def.title, out.table, user.fullName);
+  const buf = await reportPdf(out.school, def.title, out.table, user.fullName, out.brand);
   return new Response(new Uint8Array(buf), {
     headers: {
       "Content-Type": "application/pdf",

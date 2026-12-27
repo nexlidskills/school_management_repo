@@ -10,6 +10,7 @@ import { Chip, PageHeader, Section } from "@/components/ui";
 import { ActivityTable } from "@/components/activity-table";
 import { formatPhone } from "@/lib/identifiers";
 import { AccountForm } from "./account-form";
+import { BrandingForm } from "@/components/branding-form";
 
 export const metadata: Metadata = { title: "School account" };
 
@@ -37,7 +38,8 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
     const log = await tx.select().from(auditLogs).where(eq(auditLogs.schoolId, schoolId)).orderBy(desc(auditLogs.createdAt)).limit(25);
     const ai = await rows<{ month: string; requests: number; items: number; input_tokens: number; output_tokens: number; failed: number }>(tx, sql`
       select month::text, requests::int, items::int, input_tokens::int, output_tokens::int, failed::int from app.platform_ai_usage(${schoolId})`);
-    return { school, planRows, feats, inPlan, overrides, admins, log, ai };
+    const logo = await rows<{ v: string }>(tx, sql`select extract(epoch from updated_at)::bigint::text as v from school_logos where school_id = ${schoolId}`);
+    return { school, planRows, feats, inPlan, overrides, admins, log, ai, logoVersion: logo[0]?.v ?? null };
   });
   if (!d) notFound();
   const { school } = d;
@@ -101,6 +103,11 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
             </tbody>
           </table>
         </div>
+      </Section>
+
+      <Section title="Logo and colour">
+        <BrandingForm schoolId={school.id} schoolName={school.name} color={school.brandColor}
+          logoUrl={d.logoVersion ? `/platform/schools/${school.id}/logo?v=${d.logoVersion}` : null} />
       </Section>
 
       <Section title="AI assistant use">
