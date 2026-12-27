@@ -74,6 +74,7 @@ export const HELP: HelpTopic[] = [
       "Subject teachers enter scores and submit each subject. The class teacher accepts each subject or returns it for correction, adds comments and ratings, and submits the class.",
       "Results → Approvals: review each submitted class, then approve it. Approving locks the scores.",
       "Publish the approved class to create the report cards. Parents see them straight away in the portal, and you can download each card as a PDF.",
+      "To print, open the class under Results: tick the students you want (or none for the whole class) and choose Print or Download. You get one PDF with a report card on each page.",
       "If a published result is wrong, reopen the class. The correction creates a new version of the report card; the earlier version is kept.",
     ],
   },
@@ -204,6 +205,7 @@ export const HELP: HelpTopic[] = [
       "Results → your class: accept each submitted subject, or return it to the subject teacher with the reason.",
       "Add your comment for each student and their ratings (punctuality, neatness, …).",
       "When every subject is accepted, submit the class to the principal for approval. The principal publishes the report cards.",
+      "Once published, open your class under Results to print report cards: tick the students you want, or leave them all unticked for the whole class, then choose Print or Download. Each student's card also has its own Print and Download buttons.",
     ],
   },
   {

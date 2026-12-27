@@ -41,7 +41,8 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/r
         <BackLink href={isParent ? "/dashboard" : `/students/${s.student.id}`}>{isParent ? "Home" : s.student.name}</BackLink>
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <h1 className="flex-1 text-[clamp(22px,3vw,30px)]">Report card: {s.student.name}</h1>
-          <a href={`/results/report/${card.card_id}/pdf${q}`} className="btn btn-sm">Download PDF</a>
+          <a href={`/results/report/${card.card_id}/pdf${q}`} target="_blank" rel="noopener" className="btn btn-sm">Print</a>
+          <a href={`/results/report/${card.card_id}/pdf${q ? `${q}&` : "?"}download=1`} className="btn btn-ghost btn-sm">Download PDF</a>
         </div>
         {card.withdrawn ? <Notice tone="warn">These results have been reopened. Parents cannot see this report card until it is published again.</Notice> : null}
         {card.version !== card.latest_version ? <Notice tone="warn">This is an earlier version (version {card.version}). The current version is {card.latest_version}.</Notice> : null}

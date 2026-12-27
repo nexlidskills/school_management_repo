@@ -43,7 +43,8 @@ function Row({ cells, widths, header = false, left = [0] }: { cells: (string | n
   );
 }
 
-function ReportPdf({ s, brand }: { s: Snapshot; brand: PdfBrand }) {
+/** One report card: one A4 page (more if the student takes many subjects). */
+function ReportPage({ s, brand }: { s: Snapshot; brand: PdfBrand }) {
   const a = s.assessment;
   const compW = a.components.length;
   // Subject 22%, components share 30%, then total, grade, remark, position, avg, high, low.
@@ -56,7 +57,6 @@ function ReportPdf({ s, brand }: { s: Snapshot; brand: PdfBrand }) {
   const date = (d: string | null) => (d ? new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeZone: "Africa/Lagos" }).format(new Date(d)) : "—");
 
   return (
-    <Document title={`${s.student.name} – ${s.term.name} ${s.term.session}`} author={s.school.name}>
       <Page size="A4" style={st.page}>
         <View style={[st.head, { borderBottomColor: brand.accent, flexDirection: "row", gap: 10 }]}>
           {/* eslint-disable-next-line jsx-a11y/alt-text */}
@@ -139,10 +139,22 @@ function ReportPdf({ s, brand }: { s: Snapshot; brand: PdfBrand }) {
           {" "}Behaviour ratings: 5 Excellent to 1 Poor.{s.approved_by ? ` Approved by ${s.approved_by}.` : ""}
         </Text>
       </Page>
-    </Document>
   );
 }
 
 export async function reportPdf(s: Snapshot, brand: PdfBrand = DEFAULT_PDF_BRAND): Promise<Buffer> {
-  return renderToBuffer(<ReportPdf s={s} brand={brand} />);
+  return renderToBuffer(
+    <Document title={`${s.student.name} – ${s.term.name} ${s.term.session}`} author={s.school.name}>
+      <ReportPage s={s} brand={brand} />
+    </Document>,
+  );
+}
+
+/** Several report cards in one PDF, each starting on a new page, ready to print for a class. */
+export async function reportsPdf(cards: Snapshot[], title: string, brand: PdfBrand = DEFAULT_PDF_BRAND): Promise<Buffer> {
+  return renderToBuffer(
+    <Document title={title} author={cards[0]?.school.name ?? "Termly"}>
+      {cards.map((s) => <ReportPage key={s.student.id} s={s} brand={brand} />)}
+    </Document>,
+  );
 }

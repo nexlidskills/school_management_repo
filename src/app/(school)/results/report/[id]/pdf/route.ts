@@ -17,7 +17,8 @@ export async function GET(req: Request, ctx: RouteContext<"/results/report/[id]/
   const role = me.membership.role;
   if (!roleCan(role, "scores.enter") && !roleCan(role, "children.view")) return new Response(null, { status: 404 });
   if (!(await getSchoolFeatures(me.membership.schoolId)).has("results")) return new Response(null, { status: 404 });
-  const version = parseId(new URL(req.url).searchParams.get("v"));
+  const url = new URL(req.url);
+  const version = parseId(url.searchParams.get("v"));
   const got = await withContext(contextOf(me), async (tx) => {
     const card = await reportCardVersion(tx, id, version);
     return card ? { card, brand: await pdfBrand(tx) } : null;
@@ -30,7 +31,7 @@ export async function GET(req: Request, ctx: RouteContext<"/results/report/[id]/
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${name}.pdf"`,
+      "Content-Disposition": `${url.searchParams.get("download") === "1" ? "attachment" : "inline"}; filename="${name}.pdf"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

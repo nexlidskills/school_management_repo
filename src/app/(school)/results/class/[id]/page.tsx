@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/action-form";
 import { Empty, Notice, PageHeader, Section, formatDateTime } from "@/components/ui";
 import { classStep, startScoreSheet } from "@/app/actions/results";
 import { BackLink, BatchChip, ResultsTabs, SheetChip } from "../../tabs";
+import { ReportCardsBar, TickAll } from "./report-cards-bar";
 
 export const metadata: Metadata = { title: "Class results" };
 
@@ -72,6 +73,8 @@ export default async function ClassResultsPage({ params, searchParams }: PagePro
   const reportOf = (sid: number) => reports.find((r) => r.student_id === sid);
   const taken = subjects.filter((s) => s.status === "accepted");
   const missingComments = reports.filter((r) => !r.has_ct).length;
+  // Published report cards that can be printed (not withdrawn while results are reopened).
+  const printable = cards.filter((c) => !c.withdrawn).length;
 
   return (
     <>
@@ -130,7 +133,7 @@ export default async function ClassResultsPage({ params, searchParams }: PagePro
         ) : null}
         {b.status === "published" ? (
           <>
-            <Notice tone="ok">Published {formatDateTime(b.published_at)}. Report cards are below.</Notice>
+            <Notice tone="ok">Published {formatDateTime(b.published_at)}. Report cards are below: print or download one student, several, or the whole class.</Notice>
             {isAdmin ? <ReturnForm batchId={b.id} label="Reopen these results" hint="The published report cards are kept as they are and hidden from parents until you publish again (as a new version)." /> : null}
           </>
         ) : null}
@@ -184,11 +187,13 @@ export default async function ClassResultsPage({ params, searchParams }: PagePro
       {/* ---- Broadsheet ---- */}
       {canManage ? (
         <Section title={b.uses_scores ? "Broadsheet" : "Students"}>
+          {printable ? <ReportCardsBar batchId={b.id} total={printable} /> : null}
           {students.length === 0 ? <Empty>No students in this class for the term.</Empty> : (
             <div className="tbl-wrap max-w-full overflow-x-auto">
               <table className="tbl">
                 <thead>
                   <tr>
+                    {printable ? <th className="w-8"><TickAll batchId={b.id} /></th> : null}
                     <th>Student</th>
                     {b.uses_scores ? taken.map((s) => <th key={s.subject_id} className="text-right" title={s.name}>{s.code}</th>) : null}
                     {b.uses_scores ? <><th className="text-right">Total</th><th className="text-right">Average</th>{b.show_positions ? <th className="text-right">Position</th> : null}</> : null}
@@ -202,6 +207,10 @@ export default async function ClassResultsPage({ params, searchParams }: PagePro
                     const card = cards.find((c) => c.student_id === st.id);
                     return (
                       <tr key={st.id}>
+                        {printable ? (
+                          <td>{card && !card.withdrawn ? <input type="checkbox" name="s" value={st.id} form={`cards-${b.id}`}
+                            aria-label={`Tick ${studentName(st)}`} className="size-4 accent-teal" /> : null}</td>
+                        ) : null}
                         <td className="whitespace-nowrap"><Link href={`/students/${st.id}`} className="font-semibold text-teal underline">{studentName(st)}</Link><br /><span className="text-sm text-muted">{st.admission_no}</span></td>
                         {b.uses_scores ? taken.map((s) => {
                           const t = totals.find((x) => x.student_id === st.id && x.subject_id === s.subject_id);
