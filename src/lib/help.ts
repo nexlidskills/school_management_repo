@@ -245,6 +245,15 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "phone-app", title: "Termly on your phone", roles: ["school_admin", "bursar", "teacher", "parent"],
+    steps: [
+      "Android: open Termly in Chrome and tap Install Termly on the dashboard (or Chrome's menu → Install app). Termly then has its own icon in your apps.",
+      "iPhone or iPad: open Termly in Safari, tap the Share button, then Add to Home Screen.",
+      "It opens full screen like an app and updates by itself. Your pupils' and parents' information is not stored on the phone.",
+      "If the network drops while you save, for example a register, keep the page open: it is sent as soon as the network returns. With no network at all, Termly shows a No network page.",
+    ],
+  },
+  {
     id: "branding", title: "Your school's logo and colour", roles: ["school_admin"],
     steps: [
       "School settings → Logo and colour. Pick one of the colours or choose Any colour, then choose your logo file (PNG with a transparent background looks best; JPEG also works).",

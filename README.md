@@ -32,7 +32,8 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > show in the side menu and on report cards, bills, receipts, statements, payslips and report PDFs.
 > Class teachers can **send their own class list for approval**; the principal, a school administrator or the bursar
 > checks it and approves it, and only then are the students admitted. Bursars look after student records with the
-> school administrators.
+> school administrators. Termly installs on phones like an app (Android: Install; iPhone: Add to Home Screen), and a
+> register saved while the network is down is sent when it returns.
 
 ## Demo accounts
 

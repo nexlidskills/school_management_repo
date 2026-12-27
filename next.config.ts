@@ -27,7 +27,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "@react-pdf/renderer"],
   // Expense receipts can be up to 2 MB (checked again in the action and the database).
-  experimental: { serverActions: { bodySizeLimit: "3mb" } },
+  // useOffline: when the network drops, saving (a register, scores) waits and is sent once it returns.
+  experimental: { serverActions: { bodySizeLimit: "3mb" }, useOffline: true },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
@@ -38,6 +39,11 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Not on PDF downloads, so the browser's own PDF viewer can open them.
       { source: "/:path((?!.*/pdf$).*)", headers: [{ key: "Content-Security-Policy", value: csp }] },
+      // The service worker is always fetched fresh, so an update reaches every phone.
+      { source: "/sw.js", headers: [
+        { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+        { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+      ] },
     ];
   },
 };

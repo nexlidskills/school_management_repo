@@ -11,6 +11,7 @@ import { inbox } from "@/lib/messaging";
 import { monthLabel } from "@/lib/payroll";
 import { waitingDecisions } from "@/lib/promotion";
 import { pendingClassLists } from "@/lib/import/lists";
+import { InstallCard } from "@/components/app-shell";
 import { LEVEL_LABELS, studentName, type Level } from "@/lib/school";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
@@ -151,6 +152,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         title={role === "parent" ? `Welcome, ${first}` : `Good day, ${first}`}
         intro={`${data.school.name} · ${ROLE_LABELS[role]}`}
       />
+      <InstallCard />
       {sp.denied ? <Notice tone="error">You do not have access to that page. The server refused the request.</Notice> : null}
       {sp.nofeature ? <Notice tone="warn">That part of Termly is not included in your school&apos;s plan. Contact the Termly team to add it.</Notice> : null}
       {data.school.status === "trial" ? (
