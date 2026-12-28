@@ -10,6 +10,7 @@ import { Chip, PageHeader, Section } from "@/components/ui";
 import { ActivityTable } from "@/components/activity-table";
 import { formatPhone } from "@/lib/identifiers";
 import { AccountForm } from "./account-form";
+import { ResetAdminPassword } from "./reset-admin";
 import { BrandingForm } from "@/components/branding-form";
 import { schoolStats, setupSteps, sinceText } from "@/lib/platform-stats";
 import { Stat, StatRow } from "@/components/ui";
@@ -34,7 +35,7 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
     const overrides = new Map((await tx.select({ key: features.key, enabled: schoolFeatureOverrides.enabled }).from(schoolFeatureOverrides)
       .innerJoin(features, eq(features.id, schoolFeatureOverrides.featureId))
       .where(eq(schoolFeatureOverrides.schoolId, schoolId))).map((o) => [o.key, o.enabled]));
-    const admins = await tx.select({ name: users.fullName, email: users.email, phone: users.phone, title: memberships.title, status: memberships.status })
+    const admins = await tx.select({ userId: users.id, name: users.fullName, email: users.email, phone: users.phone, title: memberships.title, status: memberships.status })
       .from(memberships).innerJoin(users, eq(users.id, memberships.userId))
       .where(and(eq(memberships.schoolId, schoolId), eq(memberships.role, "school_admin")));
     const log = await tx.select().from(auditLogs).where(eq(auditLogs.schoolId, schoolId)).orderBy(desc(auditLogs.createdAt)).limit(25);
@@ -93,12 +94,13 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
             {d.admins.map((a, i) => (
               <li key={i} className="flex items-start justify-between gap-2 border-b border-rule py-2.5">
                 <span><b>{a.name}</b> <span className="text-sm text-muted">{a.title}</span><br />
-                  <span className="text-sm text-muted">{[a.email, formatPhone(a.phone)].filter(Boolean).join(" · ")}</span></span>
+                  <span className="text-sm text-muted">{[a.email, formatPhone(a.phone)].filter(Boolean).join(" · ")}</span>
+                  {a.status === "active" ? <ResetAdminPassword schoolId={d.school.id} userId={a.userId} name={a.name} /> : null}</span>
                 <Chip value={a.status} />
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-muted">Student and family records are not visible to the platform team.</p>
+          <p className="mt-3 text-sm text-muted">If an administrator is locked out and no other administrator at the school can help, reset their password here. Give the new temporary password in person or by phone, never by email. Student and family records are not visible to the platform team.</p>
         </Section>
       </div>
 

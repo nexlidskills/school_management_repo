@@ -298,6 +298,7 @@ export const HELP: HelpTopic[] = [
       "Schools lists every school with its plan, status and subscription end date.",
       "Add a school: enter its details, choose its plan and create its first administrator. The temporary password is shown once; give it to the school in person or by phone, never by email.",
       "Open a school to change its plan or status, or to switch a feature on or off for that school alone. Suspending a school stops its users signing in; its data is kept.",
+      "If a school administrator is locked out and no other administrator at the school can reset them, open the school and press Reset password beside their name. Give the new temporary password in person or by phone, never by email; they must choose their own when they sign in.",
       "Platform activity shows actions across all schools.",
       "Platform administrators manage school accounts. They see a school's records only if they are also given a sign-in at that school.",
       "Deployment, backups and the restore drill are described in DEPLOY.md in the code repository.",

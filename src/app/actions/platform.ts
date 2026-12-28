@@ -7,6 +7,7 @@ import { withContext, pgErrorCode } from "@/lib/db";
 import { features, memberships, plans, schoolFeatureOverrides, schools } from "@/lib/db/schema";
 import { zId } from "@/lib/ids";
 import { createUser } from "@/lib/provision";
+import { resetSchoolAdminPassword } from "@/lib/platform-accounts";
 import { requestIp, requirePlatformAdmin } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { temporaryPassword } from "@/lib/auth/password";
@@ -146,4 +147,15 @@ export async function setSchoolFeature(form: FormData) {
     });
   });
   revalidatePath(`/platform/schools/${schoolId}`);
+}
+
+export async function resetAdminPassword(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requirePlatformAdmin();
+  const schoolId = zId().parse(form.get("schoolId"));
+  const userId = zId().parse(form.get("userId"));
+  const ip = await requestIp();
+  const r = await withContext({ userId: me.userId, schoolId: null }, (tx) => resetSchoolAdminPassword(tx, me, { schoolId, userId, ip }));
+  if (!r.ok) return { error: r.error };
+  revalidatePath(`/platform/schools/${schoolId}`);
+  return { ok: `Temporary password for ${r.name}. Give it to them in person or by phone, never by email. They must choose their own when they sign in.`, secret: r.secret };
 }

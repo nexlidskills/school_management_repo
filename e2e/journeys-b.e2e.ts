@@ -245,6 +245,25 @@ describe("Platform administration", () => {
     expect(await text(s)).toMatch(/created|temporary password|Created/i);
     await s.ctx.close();
   });
+  it("PLT-04 Platform admin resets a school administrator's password; they sign in with it and must choose their own", async () => {
+    const s = await signIn("platform");
+    await open(s, "/platform");
+    await Promise.all([s.page.waitForURL(/\/platform\/schools\/\d+/), s.page.locator("table a", { hasText: `Test Academy ${stamp}` }).click()]);
+    await s.page.waitForLoadState("networkidle");
+    await s.page.getByRole("button", { name: "Reset password" }).first().click();
+    await s.page.getByText("This password is shown only once").waitFor();
+    const secret = (await s.page.locator("code").first().textContent())!.trim();
+    expect(await text(s)).toMatch(/Temporary password for Mrs\. Test Head\. Give it to them in person or by phone, never by email/);
+    await s.ctx.close();
+    const ctx = await (await getBrowser()).newContext();
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/login`);
+    await page.fill("#f-identifier", `head${stamp}@test.example`);
+    await page.fill("#f-password", secret);
+    await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20000 }), page.click('button:has-text("Sign in")')]);
+    expect(new URL(page.url()).pathname).toBe("/account/password");
+    await ctx.close();
+  });
   it("PLT-03 School staff cannot open the platform pages", async () => {
     const s = await signIn("principal");
     await s.page.goto(`${BASE}/platform`);
