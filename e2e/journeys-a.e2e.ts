@@ -94,7 +94,7 @@ describe("Staff", () => {
 });
 
 describe("Fees and payments", () => {
-  it("FEE-01 Bursar finds a student, records a bank transfer, and gets a receipt number", async () => {
+  it("FEE-01 Bursar records a bank transfer and gets a receipt with the account balance", async () => {
     const s = await signIn("bursar");
     await open(s, "/fees/payments/new?q=Eze");
     await Promise.all([s.page.waitForURL(/student=\d+/), s.page.getByRole("link", { name: "Choose" }).first().click()]);
@@ -107,12 +107,30 @@ describe("Fees and payments", () => {
     await healthy(s);
     expect(await text(s)).toMatch(/RCT|Receipt/i);
     expect(await text(s)).toContain("25,000");
+    expect(await text(s)).toMatch(/The account today[\s\S]*Balance owed/);
     // The receipt downloads as a PDF.
     const pdfHref = await s.page.locator("a[href*='pdf']").first().getAttribute("href");
     expect(pdfHref).toBeTruthy();
     const r = await s.ctx.request.get(`${BASE}${pdfHref}`);
     expect(r.status()).toBe(200);
     expect((await r.body()).subarray(0, 4).toString()).toBe("%PDF");
+    await s.ctx.close();
+  });
+
+  it("FEE-05 A part payment shows, for each bill it paid, how much is still to pay, and the note", async () => {
+    const s = await signIn("bursar");
+    await open(s, "/fees/payments/new?q=Nwachukwu");
+    await Promise.all([s.page.waitForURL(/student=\d+/), s.page.getByRole("link", { name: "Choose" }).first().click()]);
+    await s.page.fill("[name=amount]", "10,000");
+    await s.page.fill("[name=reference]", `PART${stamp}`);
+    await s.page.fill("[name=payer_name]", "Mrs. Nwachukwu");
+    await s.page.fill("[name=note]", `Part payment ${stamp}`);
+    await press(s, "Save payment and issue receipt");
+    await s.page.waitForURL(/\/fees\/payments\/\d+/);
+    const t = await text(s);
+    expect(t).toContain("Still to pay on the bill");
+    expect(t).toContain(`Part payment ${stamp}`);
+    expect(t).toMatch(/Balance owed\s*₦[1-9]/);
     await s.ctx.close();
   });
 

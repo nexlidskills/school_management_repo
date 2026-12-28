@@ -5,7 +5,7 @@ import { contextOf } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
 import { parseId } from "@/lib/ids";
 import { roleCan } from "@/lib/permissions";
-import { paymentAllocations, paymentById, reversals } from "@/lib/finance";
+import { accountFor, paymentAllocations, paymentById, reversals } from "@/lib/finance";
 import { METHOD_LABELS } from "@/lib/money";
 import { ActionForm } from "@/components/action-form";
 import { Field, Notice, PageHeader, Section, formatDate, formatDateTime } from "@/components/ui";
@@ -35,10 +35,11 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
     if (!p) return null;
     const allocs = await paymentAllocations(tx, id);
     const revs = staff ? await reversals(tx, { paymentId: id }) : [];
-    return { p, allocs, revs };
+    const account = await accountFor(tx, Number(p.student_id));
+    return { p, allocs, revs, account };
   });
   if (!data) notFound();
-  const { p, allocs, revs } = data;
+  const { p, allocs, revs, account } = data;
   const unused = p.status === "valid" ? Number(p.amount_kobo) - Number(p.allocated) : 0;
   const pending = revs.find((r) => r.status === "pending");
   const done = typeof sp.done === "string" ? DONE[sp.done] : null;
@@ -65,7 +66,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
         {allocs.length ? (
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>Bill</th><th>Student</th><th className="hidden sm:table-cell">For</th><th className="text-right">Amount</th></tr></thead>
+              <thead><tr><th>Bill</th><th>Student</th><th className="hidden sm:table-cell">For</th><th className="text-right">Amount</th><th className="text-right">Still to pay on the bill</th></tr></thead>
               <tbody>
                 {allocs.map((a) => (
                   <tr key={a.id}>
@@ -73,6 +74,7 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
                     <td>{a.student}{a.class_label ? <span className="block text-xs text-muted">{a.class_label}</span> : null}</td>
                     <td className="hidden sm:table-cell">{a.title}</td>
                     <td className="text-right"><Money k={a.amount_kobo} /></td>
+                    <td className="text-right">{a.bill_status === "issued" ? <Money k={Number(a.bill_total) - Number(a.bill_paid)} /> : <span className="text-muted">cancelled</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -81,6 +83,18 @@ export default async function PaymentPage({ params, searchParams }: PageProps<"/
         ) : <p className="text-muted">Not put against any bill.</p>}
         {unused > 0 ? <p className="mt-2 text-sm"><Money k={unused} strong /> is kept on the account as credit for future bills.</p> : null}
       </Section>
+
+      {account ? (
+        <Section title="The account today" aside={<Link href={`/fees/accounts/${account.key}`} className="text-sm text-teal underline">Full statement</Link>}>
+          <div className="grid gap-3 text-sm sm:grid-cols-4">
+            <div><div className="text-muted">Billed</div><Money k={account.billed} /></div>
+            <div><div className="text-muted">Paid</div><Money k={account.paid} /></div>
+            <div><div className="text-muted">Balance owed</div><Money k={account.balance} strong /></div>
+            <div><div className="text-muted">Credit</div><Money k={account.credit} /></div>
+          </div>
+          <p className="mt-2 text-xs text-muted">For {account.students.map((s) => s.name).join(", ")}. These figures include every bill and payment up to now, not only this receipt.</p>
+        </Section>
+      ) : null}
 
       {staff ? (
         <Section title="Reversal">

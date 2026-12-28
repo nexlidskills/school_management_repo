@@ -138,9 +138,10 @@ export async function invoiceAllocations(tx: Tx, invoiceId: number) {
 }
 
 export async function paymentAllocations(tx: Tx, paymentId: number) {
-  return rows<AllocationRow & { title: string; class_label: string }>(tx, sql`
+  return rows<AllocationRow & { title: string; class_label: string; bill_total: number; bill_paid: number; bill_status: string }>(tx, sql`
     select a.id, a.payment_id, p.receipt_no, p.received_on, p.method, a.amount_kobo, a.from_credit, p.status as payment_status,
-           a.invoice_id, i.invoice_no, s.first_name || ' ' || s.last_name as student, a.created_at, i.title, i.class_label
+           a.invoice_id, i.invoice_no, s.first_name || ' ' || s.last_name as student, a.created_at, i.title, i.class_label,
+           i.total_kobo as bill_total, i.paid_kobo as bill_paid, i.status as bill_status
     from payment_allocations a join payments p on p.id = a.payment_id join invoices i on i.id = a.invoice_id
     join students s on s.id = i.student_id
     where a.payment_id = ${paymentId} order by a.created_at, a.id`);

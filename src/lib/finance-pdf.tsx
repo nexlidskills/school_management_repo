@@ -77,7 +77,11 @@ function Foot({ text }: { text: string }) {
   return <Text style={st.foot} fixed>{text} Printed {now()}.</Text>;
 }
 
-export async function receiptPdf(s: SchoolHeader, p: PaymentRow, allocs: (AllocationRow & { title: string })[]) {
+export async function receiptPdf(
+  s: SchoolHeader, p: PaymentRow,
+  allocs: (AllocationRow & { title: string; bill_total: number; bill_paid: number; bill_status: string })[],
+  account: Account | null,
+) {
   const unused = p.status === "valid" ? Number(p.amount_kobo) - Number(p.allocated) : 0;
   return renderToBuffer(
     <Document title={`Receipt ${p.receipt_no}`} author={s.name}>
@@ -92,10 +96,16 @@ export async function receiptPdf(s: SchoolHeader, p: PaymentRow, allocs: (Alloca
           ["Received from", p.payer_name], ["For the account of", p.family ?? p.student], ["Method", `${METHOD_LABELS[p.method]}${p.reference ? ` (${p.reference})` : ""}`],
         ]} />
         <View style={st.table}>
-          <Row header widths={[22, 26, 34, 18]} left={[0, 1, 2]} cells={["Bill", "Student", "For", "Amount"]} />
-          {allocs.map((a) => <Row key={a.id} widths={[22, 26, 34, 18]} left={[0, 1, 2]} cells={[a.invoice_no, a.student, a.title, m(a.amount_kobo)]} />)}
-          {unused > 0 ? <Row widths={[22, 26, 34, 18]} left={[0, 1, 2]} cells={["", "", "Kept as credit on the account", m(unused)]} /> : null}
+          <Row header widths={[20, 20, 28, 16, 16]} left={[0, 1, 2]} cells={["Bill", "Student", "For", "Amount", "Still to pay"]} />
+          {allocs.map((a) => <Row key={a.id} widths={[20, 20, 28, 16, 16]} left={[0, 1, 2]}
+            cells={[a.invoice_no, a.student, a.title, m(a.amount_kobo), a.bill_status === "issued" ? m(Number(a.bill_total) - Number(a.bill_paid)) : "cancelled"]} />)}
+          {unused > 0 ? <Row widths={[20, 20, 28, 16, 16]} left={[0, 1, 2]} cells={["", "", "Kept as credit on the account", m(unused), ""]} /> : null}
         </View>
+        {account ? (
+          <Text style={[st.bold, { marginBottom: 6 }]}>
+            Balance owed on the account as at {now()}: {m(account.balance)}{account.credit ? `; credit ${m(account.credit)}` : ""}.
+          </Text>
+        ) : null}
         {p.note ? <Text style={[st.muted, { marginBottom: 6 }]}>Note: {p.note}</Text> : null}
         <Text style={st.muted}>Received by {p.recorded_by_name}. Keep this receipt; the school can confirm it by its number.</Text>
         <Foot text={`${s.name} · Receipt ${p.receipt_no}.`} />
