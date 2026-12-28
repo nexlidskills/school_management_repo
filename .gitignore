@@ -47,3 +47,4 @@ next-env.d.ts
 
 # Database certificates (public, but kept out of the repository)
 *.crt
+/e2e-results

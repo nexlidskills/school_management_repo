@@ -141,12 +141,31 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm test` | Rebuilds the test database and runs the isolation and security tests |
+| `npm run e2e` | **Development only.** Resets the local database, builds the app and clicks through every module in a real browser, as every role, on a computer and a phone. Refuses to run against anything but a database on this computer |
 | `npm run db:migrate` | Applies new migrations only, which is safe on a live database |
 | `npm run db:reset` | **Development only.** Wipes the database and reloads the demo data |
 | `npm run db:backup` | Saves a backup of the local database to `backups/` |
 | `npm run db:restore-drill` | Restores a fresh backup into an empty database and checks every table, policy and function |
 | `npm run db:setup` | **Production.** Applies migrations, adds plans and creates the first platform admin (see [DEPLOY.md](DEPLOY.md)) |
 | `npm run typecheck` / `npm run lint` / `npm run build` | Code checks and production build |
+
+### Quality check report
+
+[`qa/Termly_QA_Report.xlsx`](qa/Termly_QA_Report.xlsx) lists every test per module with its result, every page opened, the bugs found, and a manual checklist for the pilot school. To rebuild it from a fresh run:
+
+```bash
+npm run e2e
+```
+
+```bash
+npx vitest run --reporter=json --outputFile=e2e-results/db-results.json
+```
+
+```bash
+python e2e/qa_report.py
+```
+
+On Windows, install the test browser once first with `npx playwright install chromium`. The report script needs Python with `openpyxl` (`pip install openpyxl`).
 
 ## How school data is kept separate
 

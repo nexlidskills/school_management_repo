@@ -207,9 +207,10 @@ export type ReportCardRow = {
 export async function studentReportCards(tx: Tx, studentId: number) {
   return rows<ReportCardRow>(tx, sql`
     select rc.id, rc.student_id, rc.term_id, rc.latest_version, rc.withdrawn, rc.published_at,
-           t.name as term_name, s.name as session, c.name || ' ' || a.name as label
+           t.name as term_name, s.name as session, v.snapshot -> 'class' ->> 'name' as label
     from report_cards rc join terms t on t.id = rc.term_id join academic_sessions s on s.id = t.session_id
-    join class_result_batches b on b.id = rc.batch_id join class_arms a on a.id = b.class_arm_id join classes c on c.id = a.class_id
+    -- The class comes from the published copy: parents cannot read the class's results batch.
+    join report_card_versions v on v.report_card_id = rc.id and v.version = rc.latest_version
     where rc.student_id = ${studentId}
     order by t.starts_on desc`);
 }
