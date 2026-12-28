@@ -8,12 +8,13 @@ import { Chip, PageHeader, Section, Stat, StatRow, formatDate } from "@/componen
 import { ActionForm } from "@/components/action-form";
 import { testAiConnection } from "@/app/actions/ai";
 import { AI_MODEL, aiConfigured } from "@/lib/ai/client";
+import { needsAttention, schoolStats, sinceText } from "@/lib/platform-stats";
 
 export const metadata: Metadata = { title: "Schools" };
 
 export default async function PlatformHome() {
   const me = await requirePlatformAdmin();
-  const rows = await withContext({ userId: me.userId, schoolId: null }, (tx) =>
+  const { rows, stats } = await withContext({ userId: me.userId, schoolId: null }, async (tx) => ({ stats: await schoolStats(tx), rows: await
     tx.select({
       id: schools.id, name: schools.name, code: schools.shortCode, city: schools.city, state: schools.state,
       status: schools.status, plan: plans.name, ends: schools.subscriptionEndsOn,
@@ -24,8 +25,11 @@ export default async function PlatformHome() {
       .innerJoin(plans, eq(plans.id, schools.planId))
       .leftJoin(memberships, eq(memberships.schoolId, schools.id))
       .groupBy(schools.id, plans.name)
-      .orderBy(asc(schools.name)),
+      .orderBy(asc(schools.name)) }),
   );
+  const st = (id: number) => stats.get(id);
+  const sum = (k: "students_active" | "teachers" | "users_active_7d") => rows.reduce((a, r) => a + (st(r.id)?.[k] ?? 0), 0);
+  const attention = needsAttention(rows, stats);
   const by = (s: string) => rows.filter((r) => r.status === s).length;
 
   return (
@@ -38,12 +42,26 @@ export default async function PlatformHome() {
         <Stat value={by("active")} label="Active" />
         <Stat value={by("trial")} label="On trial" />
         <Stat value={by("suspended")} label="Suspended" />
+        <Stat value={sum("students_active").toLocaleString("en-GB")} label="Students (active)" />
         <Stat value={rows.reduce((a, r) => a + r.staff, 0)} label="Staff accounts" />
         <Stat value={rows.reduce((a, r) => a + r.parents, 0)} label="Parent accounts" />
+        <Stat value={sum("users_active_7d")} label="People active this week" />
       </StatRow>
+      {attention.length ? (
+        <Section title="Needs attention">
+          <ul className="text-sm">
+            {attention.map((a) => (
+              <li key={a.id} className="border-b border-rule py-2"><Link href={`/platform/schools/${a.id}`} className="font-bold text-teal underline">{a.name}</Link>: {a.out.join("; ")}</li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      {/* A download from a route handler, so a plain link. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <p className="mb-2 text-right text-sm"><a href="/platform/schools/export" className="text-teal underline">Download all counts (CSV, for billing)</a></p>
       <div className="tbl-wrap max-w-full overflow-x-auto">
         <table className="tbl">
-          <thead><tr><th>School</th><th>Location</th><th>Plan</th><th>Subscription ends</th><th className="text-right">Staff</th><th className="text-right">Parents</th><th>Status</th></tr></thead>
+          <thead><tr><th>School</th><th>Location</th><th>Plan</th><th>Subscription ends</th><th className="text-right">Students</th><th className="text-right">Staff sign-ins</th><th className="text-right">Parent sign-ins</th><th>Last active</th><th>Status</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
@@ -51,8 +69,10 @@ export default async function PlatformHome() {
                 <td className="text-sm">{[r.city, r.state].filter(Boolean).join(", ")}</td>
                 <td>{r.plan}</td>
                 <td className="text-sm">{formatDate(r.ends)}</td>
+                <td className="text-right tabular-nums font-bold">{st(r.id)?.students_active ?? 0}</td>
                 <td className="text-right tabular-nums">{r.staff}</td>
                 <td className="text-right tabular-nums">{r.parents}</td>
+                <td className="text-sm">{sinceText(st(r.id)?.last_activity ?? null)}</td>
                 <td><Chip value={r.status} /></td>
               </tr>
             ))}

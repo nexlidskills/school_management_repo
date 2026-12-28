@@ -11,6 +11,8 @@ import { ActivityTable } from "@/components/activity-table";
 import { formatPhone } from "@/lib/identifiers";
 import { AccountForm } from "./account-form";
 import { BrandingForm } from "@/components/branding-form";
+import { schoolStats, setupSteps, sinceText } from "@/lib/platform-stats";
+import { Stat, StatRow } from "@/components/ui";
 
 export const metadata: Metadata = { title: "School account" };
 
@@ -39,7 +41,8 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
     const ai = await rows<{ month: string; requests: number; items: number; input_tokens: number; output_tokens: number; failed: number }>(tx, sql`
       select month::text, requests::int, items::int, input_tokens::int, output_tokens::int, failed::int from app.platform_ai_usage(${schoolId})`);
     const logo = await rows<{ v: string }>(tx, sql`select extract(epoch from updated_at)::bigint::text as v from school_logos where school_id = ${schoolId}`);
-    return { school, planRows, feats, inPlan, overrides, admins, log, ai, logoVersion: logo[0]?.v ?? null };
+    const stats = (await schoolStats(tx)).get(schoolId);
+    return { stats, school, planRows, feats, inPlan, overrides, admins, log, ai, logoVersion: logo[0]?.v ?? null };
   });
   if (!d) notFound();
   const { school } = d;
@@ -47,6 +50,38 @@ export default async function SchoolAccount({ params }: PageProps<"/platform/sch
   return (
     <>
       <PageHeader title={school.name} intro={<>{school.shortCode} · {[school.city, school.state].filter(Boolean).join(", ")} · <Chip value={school.status} /></>} />
+      {(() => {
+        const s = d.stats; const n = (v: number | undefined) => (v ?? 0).toLocaleString("en-GB");
+        const steps = setupSteps(s);
+        return (
+          <>
+            <StatRow>
+              <Stat value={n(s?.students_active)} label="Students (active)" note={`${n(s?.students_new_this_term)} new this term · ${n(s?.students_left)} left`} />
+              <Stat value={n(s?.staff_records)} label="Staff records" note={`${n(s?.admins)} admin · ${n(s?.bursars)} bursar · ${n(s?.teachers)} teachers signing in`} />
+              <Stat value={n(s?.parent_accounts)} label="Parents signing in" note={`of ${n(s?.guardians)} parents recorded · ${n(s?.families)} families`} />
+              <Stat value={n(s?.classes)} label="Classes" note={`${n(s?.subjects)} subjects`} />
+              <Stat value={sinceText(s?.last_activity ?? null)} label="Last active" note={`${n(s?.users_active_7d)} people this week`} />
+            </StatRow>
+            <div className="grid gap-x-10 lg:grid-cols-2">
+              <Section title={`This term${s?.current_term ? `: ${s.current_term}` : ""}`}>
+                <table className="tbl"><tbody>
+                  {([["Registers taken", s?.registers_this_term], ["Class results published", s?.results_published_this_term],
+                    ["Report cards published (all time)", s?.report_cards_published], ["Fee lines set up", s?.fee_setup_this_term],
+                    ["Bills issued", s?.bills_this_term], ["Payments recorded", s?.payments_this_term],
+                    ["Announcements published (all time)", s?.announcements_published], ["Phones with notifications on", s?.phones_with_notifications]] as [string, number | undefined][])
+                    .map(([k, v]) => <tr key={k}><td>{k}</td><td className="text-right tabular-nums">{n(v)}</td></tr>)}
+                </tbody></table>
+                <p className="mt-2 text-sm text-muted">Counts only. Amounts of money and student records are not shown to the platform team.</p>
+              </Section>
+              <Section title={`Setting up: ${steps.filter((x) => x.done).length} of ${steps.length} done`}>
+                <ul className="text-sm">
+                  {steps.map((x) => <li key={x.label} className="border-b border-rule py-1.5">{x.done ? "✅" : "⬜"} {x.label}</li>)}
+                </ul>
+              </Section>
+            </div>
+          </>
+        );
+      })()}
       <div className="grid gap-x-10 lg:grid-cols-2">
         <Section title="Account and plan">
           <AccountForm school={{ id: school.id, status: school.status, planKey: school.planKey, ends: school.subscriptionEndsOn }}

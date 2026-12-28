@@ -104,7 +104,7 @@ production URL only in `.env.production.local`, never in `.env.local`.
 
    Do **not** add `DATABASE_OWNER_URL` to Vercel.
 4. Deploy. Then open `https://<your-project>.vercel.app/api/health`. It should
-   show `{"status":"ok","database":"ok","schema":"0014_push_notifications.sql",...}`.
+   show `{"status":"ok","database":"ok","schema":"0015_platform_school_stats.sql",...}`.
    A 503 means the website cannot reach the database as `sms_app`: check the
    user name (`sms_app.<project-ref>`), the password and the certificate.
 5. Sign in at `/login` with your platform administrator, change the password,
