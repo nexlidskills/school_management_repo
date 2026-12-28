@@ -254,6 +254,15 @@ export const HELP: HelpTopic[] = [
     ],
   },
   {
+    id: "phone-notifications", title: "Notifications on your phone", roles: ["school_admin", "bursar", "teacher", "parent"],
+    steps: [
+      "Tap the bell (🔔) at the top of Termly, then Turn on notifications, and allow them when the phone asks.",
+      "On iPhone, add Termly to the Home Screen first and open it from that icon; iPhone only allows notifications there.",
+      "Parents are told when a child is marked absent, a payment is recorded, a report card is published or the school sends an announcement. Staff are told when something is waiting for them or sent back to them.",
+      "Press Send a test to check. Turn it on separately on each phone; turn it off before handing a phone to someone else.",
+    ],
+  },
+  {
     id: "branding", title: "Your school's logo and colour", roles: ["school_admin"],
     steps: [
       "School settings → Logo and colour. Pick one of the colours or choose Any colour, then choose your logo file (PNG with a transparent background looks best; JPEG also works).",

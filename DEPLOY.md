@@ -104,11 +104,26 @@ production URL only in `.env.production.local`, never in `.env.local`.
 
    Do **not** add `DATABASE_OWNER_URL` to Vercel.
 4. Deploy. Then open `https://<your-project>.vercel.app/api/health`. It should
-   show `{"status":"ok","database":"ok","schema":"0013_class_list_approval.sql",...}`.
+   show `{"status":"ok","database":"ok","schema":"0014_push_notifications.sql",...}`.
    A 503 means the website cannot reach the database as `sms_app`: check the
    user name (`sms_app.<project-ref>`), the password and the certificate.
 5. Sign in at `/login` with your platform administrator, change the password,
    and create the first real school under **Schools**.
+
+## 4b. Phone notifications (free)
+
+Termly can send notifications to phones where people turned them on (Android,
+and iPhone once Termly is on the Home Screen). They go through Google's and
+Apple's own push services at no cost. The server needs one key pair, made once:
+
+1. On your computer, in the project folder, run `npx web-push generate-vapid-keys`.
+   It prints a **Public Key** and a **Private Key**. Never paste the private key
+   into a chat, a document or the repository.
+2. Vercel → Settings → Environment Variables → add `VAPID_PUBLIC_KEY` and
+   `VAPID_PRIVATE_KEY` (mark the private one **Sensitive**), for Production.
+3. Redeploy. Each person turns notifications on from the 🔔 button in Termly.
+
+Keep the same keys: if they are changed, everyone has to turn notifications on again.
 
 ## 4a. The AI assistant (optional add-on)
 

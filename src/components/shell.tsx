@@ -48,6 +48,7 @@ export function Shell({
             <small className="text-[13px] text-muted">{userRole}</small>
           </div>
           {switchHref ? <Link href={switchHref} className="btn btn-ghost btn-sm">Switch</Link> : null}
+          {school ? <Link href="/notifications" className="btn btn-ghost btn-sm" aria-label="Phone notifications" title="Phone notifications">🔔</Link> : null}
           <Link href="/account/password" className="btn btn-ghost btn-sm">Password</Link>
           <form action={logout}><button className="btn btn-ghost btn-sm">Sign out</button></form>
         </header>

@@ -17,6 +17,6 @@ describe("user guide", () => {
     expect(ids("school_admin", ALL)).toContain("fees-admin");
     expect(ids("teacher", ALL)).not.toContain("payments");
     expect(ids("bursar", ALL)).not.toContain("scores");
-    expect(ids("parent", ALL)).toEqual(["signing-in", "phone-app", "parent"]);
+    expect(ids("parent", ALL)).toEqual(["signing-in", "phone-app", "phone-notifications", "parent"]);
   });
 });

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
+import { notify } from "@/lib/push";
 import { parseId, zId } from "@/lib/ids";
 import { withContext, one, type Tx } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -348,6 +349,7 @@ export async function recordPayment(_: FormState, form: FormData): Promise<FormS
   if (allocated > amount) return { error: `The amounts against the bills (${naira(allocated)}) add up to more than the payment (${naira(amount)}).` };
 
   let id: number | null = null;
+  let receipt = "";
   const r = await run(me, async (tx, ip) => {
     const x = await one<{ id: number }>(tx, sql`
       select app.record_payment(${p.data.student_id}, ${p.data.received_on}::date, ${p.data.method}, ${reference}, ${p.data.payer_name},
@@ -357,11 +359,13 @@ export async function recordPayment(_: FormState, form: FormData): Promise<FormS
       select receipt_no, coalesce((select sum(amount_kobo) from payment_allocations where payment_id = ${id}), 0)::bigint as allocated
       from payments where id = ${id}`);
     const credit = amount - Number(pay!.allocated);
+    receipt = pay!.receipt_no;
     await log(tx, me, ip, "finance.payment_recorded", "payment", id,
       `Recorded ${pay!.receipt_no}: ${naira(amount)} ${METHOD_LABELS[p.data.method].toLowerCase()}${reference ? ` (${reference})` : ""} from ${p.data.payer_name} for ${await studentLabel(tx, p.data.student_id)}${credit > 0 ? `; ${naira(credit)} kept as credit` : ""}`,
       { allocations: allocations.length ? allocations : "oldest bills first" });
     return { ok: "Recorded." };
   });
+  if (id && r?.ok) notify(me, "payment", id, { amount: naira(amount), receipt });
   if (id) redirect(`/fees/payments/${id}?done=recorded`);
   return r;
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
+import { notify } from "@/lib/push";
 import { zId } from "@/lib/ids";
 import { withContext, one, rows, type Tx } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -47,8 +48,9 @@ export async function saveRegister(_: FormState, form: FormData): Promise<FormSt
   const p = z.object({ arm_id: zId("Choose the class"), date: day }).safeParse({ arm_id: form.get("arm_id"), date: form.get("date") });
   if (!p.success) return zodErrors(p.error.issues);
   const { arm_id: armId, date } = p.data;
+  let push: { register: number; absent: number[] } | null = null;
 
-  return run(me, async (tx, ip) => {
+  const r = await run(me, async (tx, ip) => {
     const term = await activeTerm(tx);
     if (!term) return { error: "There is no current term. An administrator sets it under Classes and subjects." };
     const students = await armStudentsOn(tx, armId, date);
@@ -70,6 +72,8 @@ export async function saveRegister(_: FormState, form: FormData): Promise<FormSt
     const before = new Map((await rows<{ student_id: number; status: Mark; note: string }>(tx, sql`
       select student_id, status, note from attendance_records where register_id = ${reg.id}`)).map((r) => [r.student_id, r]));
     const changes: string[] = [];
+    // Parents are told once, when a child is first marked absent on this day.
+    push = { register: reg.id, absent: students.filter((s) => marks.get(s.id)!.status === "absent" && before.get(s.id)?.status !== "absent").map((s) => s.id) };
     for (const s of students) {
       const m = marks.get(s.id)!;
       const old = before.get(s.id);
@@ -99,6 +103,9 @@ export async function saveRegister(_: FormState, form: FormData): Promise<FormSt
     });
     return { ok: `Register for ${arm}, ${formatDate(date)} updated${changes.length ? ` (${changes.length} mark${changes.length === 1 ? "" : "s"} changed)` : ""}.` };
   });
+  const sent = push as { register: number; absent: number[] } | null;
+  if (r?.ok && sent?.absent.length) notify(me, "absent", sent.register, { date: formatDate(date) }, sent.absent);
+  return r;
 }
 
 /** Records staff attendance for one day (administrators). */

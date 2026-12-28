@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
+import { notify } from "@/lib/push";
 import { zId } from "@/lib/ids";
 import { withContext, one, rows, type Tx } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -213,6 +214,7 @@ export async function reviewSheet(_: FormState, form: FormData): Promise<FormSta
   if (!id.success) return { error: "Score sheet not found." };
   const accept = form.get("decision") === "accept";
   const reason = String(form.get("reason") ?? "").trim().slice(0, 300);
+  let returned: { subject: string; arm: string } | null = null;
   const r = await run(me, async (tx, ip) => {
     const sheet = await sheetById(tx, id.data);
     if (!sheet) return { error: "Score sheet not found." };
@@ -224,8 +226,11 @@ export async function reviewSheet(_: FormState, form: FormData): Promise<FormSta
         : `Returned ${sheet.subject} scores for ${sheet.label} to the subject teacher: ${reason}`,
       ip,
     });
+    if (!accept) returned = { subject: sheet.subject, arm: sheet.label };
     return { ok: accept ? `${sheet.subject} accepted.` : `${sheet.subject} returned to the subject teacher.`, id: sheet.id };
   });
+  const back = returned as { subject: string; arm: string } | null;
+  if (r?.id && back) notify(me, "sheet_returned", r.id, { id: String(r.id), ...back, note: reason });
   if (r?.id) redirect(`/results/sheet/${r.id}?done=${accept ? "accepted" : "returned"}`);
   return r;
 }
@@ -344,9 +349,11 @@ export async function classStep(_: FormState, form: FormData): Promise<FormState
     return { error: "Only the principal or a school administrator can do this." };
   const step = STEPS[p.data.step];
   let done: string = p.data.step;
+  let info = { arm: "", term: "" };
   const r = await run(me, async (tx, ip) => {
     const b = await batchById(tx, p.data.batch_id);
     if (!b) return { error: "Class results not found." };
+    info = { arm: b.label, term: `${b.term_name}, ${b.session}` };
     const wasPublished = b.status === "published";
     if (p.data.step === "reopen") done = wasPublished ? "reopened" : "returned";
     if (p.data.step === "reopen") await tx.execute(sql`select app.reopen_class_results(${b.id}, ${reason})`);
@@ -359,6 +366,12 @@ export async function classStep(_: FormState, form: FormData): Promise<FormState
     });
     return { ok: `${b.label} results ${p.data.step === "reopen" && wasPublished ? "reopened" : step.done}.`, id: b.id };
   });
+  if (r?.id) {
+    const x = { id: String(r.id), ...info, note: reason };
+    if (p.data.step === "submit") notify(me, "results_submitted", r.id, x);
+    if (p.data.step === "publish") notify(me, "report_cards", r.id, x);
+    if (p.data.step === "reopen") notify(me, "results_returned", r.id, x);
+  }
   // The buttons change with the status, so confirm on the page itself.
   if (r?.id) redirect(`/results/class/${r.id}?done=${done}`);
   return r;

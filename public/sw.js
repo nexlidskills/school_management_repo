@@ -7,7 +7,7 @@
  *  - The app's own files (/_next/static, icons), which never contain school
  *    data and never change once published, are kept to make the app open faster.
  */
-const CACHE = "termly-shell-v1";
+const CACHE = "termly-shell-v2";
 const SHELL = ["/offline.html", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -47,4 +47,37 @@ self.addEventListener("fetch", (event) => {
       })),
     );
   }
+});
+
+// ---------------------------------------------------------------------------
+// Phone notifications. The message comes from Termly's server through the
+// phone's push service and is shown even when Termly is closed.
+// ---------------------------------------------------------------------------
+self.addEventListener("push", (event) => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch { m = { body: event.data ? event.data.text() : "" }; }
+  const url = typeof m.url === "string" && m.url.startsWith("/") && !m.url.startsWith("//") ? m.url : "/dashboard";
+  event.waitUntil(self.registration.showNotification(m.title || "Termly", {
+    body: m.body || "",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
+    tag: m.tag || undefined,
+    data: { url },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/dashboard", self.location.origin).href;
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of open) {
+      if (new URL(c.url).origin === self.location.origin && "focus" in c) {
+        await c.focus();
+        if ("navigate" in c) await c.navigate(url).catch(() => {});
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
 });

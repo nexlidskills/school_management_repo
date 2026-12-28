@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { sql } from "drizzle-orm";
+import { notify } from "@/lib/push";
 import readXlsxFile from "read-excel-file/node";
 import { withContext, one, rows, type Tx } from "@/lib/db";
 import { contextOf, requestIp, type SchoolUser } from "@/lib/auth/session";
@@ -340,6 +341,7 @@ export async function submitClassList(rowsJson: string, source: string, armIdRaw
       return r!.id;
     });
     if (!id) return { error: "The school has not set the current term yet. Ask the school administrator." };
+    notify(me, "class_list_pending", id, { id: String(id), teacher: me.fullName, count: String(v.clean.length), arm: listLabel(arms, armId) });
     revalidatePath("/students/import");
     revalidatePath("/dashboard");
     return { ok: `Sent ${v.clean.length} student(s) for approval. You will see here when it is approved.`, id };
@@ -419,6 +421,7 @@ export async function approveClassList(idRaw: number, rowsJson: string): Promise
   const { me, arms } = acc;
   if (!(await hasFeature(me, "academics"))) return { error: "Your school's plan does not include this feature." };
   const ip = await requestIp();
+  let decided: { arm: string; count: string } | null = null;
   try {
     const res = await withContext(contextOf(me), async (tx): Promise<SaveResult> => {
       const l = await loadList(tx, id);
@@ -434,8 +437,11 @@ export async function approveClassList(idRaw: number, rowsJson: string): Promise
         schoolId: me.membership.schoolId, action: "class_list.approved", entityType: "class_list", entityId: id,
         summary: `Approved the ${listLabel(arms, l.class_arm_id)} class list sent by ${l.submitted_by_name}: ${v.clean.length} student(s) admitted`, ip,
       });
+      decided = { arm: listLabel(arms, l.class_arm_id), count: String(v.clean.length) };
       return { ok: `Approved. ${v.clean.length} student(s) were admitted into ${listLabel(arms, l.class_arm_id)}.`, created: v.clean.length };
     });
+    const d = decided as { arm: string; count: string } | null;
+    if (res.ok && d) notify(me, "class_list_decided", id, { id: String(id), approved: "1", ...d });
     revalidatePath("/students");
     revalidatePath("/dashboard");
     return res;
@@ -452,11 +458,13 @@ export async function rejectClassList(idRaw: number, reason: string): Promise<Sa
   if (!acc?.manager || !id) return { error: "Only school administrators and bursars can reject class lists." };
   const why = String(reason ?? "").trim();
   if (why.length < 3) return { error: "Say why, so the teacher can correct it." };
-  const { me } = acc;
+  const { me, arms } = acc;
+  let armLabel = "";
   try {
     const res = await withContext(contextOf(me), async (tx): Promise<SaveResult> => {
       const l = await loadList(tx, id);
       if (!l || l.status !== "pending") return { error: "This list is no longer waiting for approval." };
+      armLabel = listLabel(arms, l.class_arm_id);
       await tx.execute(sql`update class_list_submissions set status = 'rejected', review_note = ${why.slice(0, 500)} where id = ${id}`);
       await audit(tx, me, {
         schoolId: me.membership.schoolId, action: "class_list.rejected", entityType: "class_list", entityId: id,
@@ -464,6 +472,7 @@ export async function rejectClassList(idRaw: number, reason: string): Promise<Sa
       });
       return { ok: "The list was sent back to the teacher. Nothing was saved." };
     });
+    if (res.ok) notify(me, "class_list_decided", id, { id: String(id), approved: "0", arm: armLabel, note: why });
     revalidatePath("/students/import");
     revalidatePath("/dashboard");
     return res;

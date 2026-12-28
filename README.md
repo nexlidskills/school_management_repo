@@ -33,7 +33,8 @@ another school's data**. PostgreSQL enforces this, not only the screens.
 > Class teachers can **send their own class list for approval**; the principal, a school administrator or the bursar
 > checks it and approves it, and only then are the students admitted. Bursars look after student records with the
 > school administrators. Termly installs on phones like an app (Android: Install; iPhone: Add to Home Screen), and a
-> register saved while the network is down is sent when it returns.
+> register saved while the network is down is sent when it returns. Free phone notifications (absences, payments,
+> report cards, announcements, approvals) once `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are set (see DEPLOY.md 4b).
 
 ## Demo accounts
 

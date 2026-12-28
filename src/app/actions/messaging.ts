@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
+import { notify } from "@/lib/push";
 import { parseId } from "@/lib/ids";
 import { withContext, one, rows, type Tx } from "@/lib/db";
 import { contextOf, requestIp, requireSchoolUser, type SchoolUser } from "@/lib/auth/session";
@@ -103,16 +104,22 @@ export async function publishAnnouncement(_: FormState, form: FormData): Promise
   const id = parseId(form.get("id"));
   if (!id) return { error: "Announcement not found." };
   let q = "";
+  let pushed: { title: string; body: string } | null = null;
   const r = await run(me, async (tx, ip) => {
     const x = await one<{ recipients: number; not_configured: number; no_address: number }>(tx, sql`
       select * from app.publish_announcement(${id})`);
-    const a = await one<{ title: string }>(tx, sql`select title from announcements where id = ${id}`);
+    const a = await one<{ title: string; body: string }>(tx, sql`select title, body from announcements where id = ${id}`);
+    pushed = { title: a!.title, body: a!.body };
     await log(tx, me, ip, "announcement.published", id,
       `Published announcement "${a!.title}" to ${x!.recipients} ${x!.recipients === 1 ? "person" : "people"}`, x as Record<string, unknown>);
     q = `r=${x!.recipients}&nc=${x!.not_configured}&na=${x!.no_address}`;
     return { ok: "Published." };
   });
-  if (r?.ok) redirect(`/announcements/${id}?done=published&${q}`);
+  if (r?.ok) {
+    const m = pushed as { title: string; body: string } | null;
+    if (m) notify(me, "announcement", id, { id: String(id), title: m.title, body: m.body });
+    redirect(`/announcements/${id}?done=published&${q}`);
+  }
   return r;
 }
 
