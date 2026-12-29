@@ -35,9 +35,20 @@ const PEOPLE = [
   { key: "adeyemi.family@example.com", name: "Mrs. Funmilayo Adeyemi", role: "parent", title: "" },
 ];
 
+/** Errors where the connection dropped: the transaction was rolled back, so trying again is safe. */
+export function isConnectionDrop(e: unknown) {
+  const m = e instanceof Error ? `${(e as NodeJS.ErrnoException).code ?? ""} ${e.message}` : String(e);
+  return /ECONNRESET|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|Connection terminated|connection timeout|socket hang up/i.test(m);
+}
+
 export async function loadDemoSchool(ownerUrl: string, code: string, log = console.log) {
-  const c = new Client({ connectionString: ownerUrl });
+  // Keep-alive, and no crash when the network drops: the running query fails
+  // instead, the transaction is rolled back by the server, and the caller retries.
+  const c = new Client({ connectionString: ownerUrl, keepAlive: true, keepAliveInitialDelayMillis: 10_000 });
+  c.on("error", () => {});
   await c.connect();
+  const started = Date.now();
+  const step = (what: string) => log(`  ${what}… (${Math.round((Date.now() - started) / 1000)}s)`);
   try {
     const s = (await c.query(
       `select s.id, s.name, s.short_code, s.status, s.levels, p.key as plan from schools s join plans p on p.id = s.plan_id
@@ -87,14 +98,23 @@ export async function loadDemoSchool(ownerUrl: string, code: string, log = conso
         [s.id, u.id, p.role, p.title, creator]);
       ids.set(p.key, u.id);
     }
+    step("Classes, staff, pupils and families");
     await seedAcademics(c, { GMS: s.id }, ids);
+    step("Attendance");
     await seedAttendance(c, s.id, ids);
+    step("Scores, results and report cards (the longest step)");
     await seedResults(c, s.id, ids);
+    step("School fees, bills and payments");
     await seedFinance(c, { GMS: s.id }, ids);
+    step("Announcements");
     await seedMessaging(c, s.id, ids);
+    step("Payroll and expenses");
     await seedPayroll(c, s.id, ids);
+    step("Promotion");
     await seedPromotion(c, { GMS: s.id }, ids);
+    step("Activity log");
     const entries = await seedActivity(c, s.id);
+    step("Saving");
     await c.query(
       `insert into audit_logs(school_id, actor_user_id, actor_name, actor_role, action, entity_type, entity_id, summary)
        values ($1, $2, 'Setup script', 'System', 'school.demo_data_loaded', 'school', $3, 'Demo data loaded for testing')`,
@@ -112,7 +132,7 @@ export async function loadDemoSchool(ownerUrl: string, code: string, log = conso
     await c.query("rollback").catch(() => {});
     throw e;
   } finally {
-    await c.end();
+    await c.end().catch(() => {});
   }
 }
 
@@ -121,5 +141,21 @@ if (process.argv[1]?.endsWith("demo-school.ts")) {
   const code = process.argv[2] ?? process.env.DEMO_SCHOOL_CODE;
   if (!url) { console.error("DATABASE_OWNER_URL is not set (put it in .env.production.local)."); process.exit(1); }
   if (!code) { console.error("Give the school's short code: npm run db:demo-school -- GMS"); process.exit(1); }
-  loadDemoSchool(url, code).catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
+  (async () => {
+    console.log("Loading the demo data. From Nigeria this takes several minutes: keep this window open and stay online.");
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await loadDemoSchool(url, code);
+        return;
+      } catch (e) {
+        if (!isConnectionDrop(e) || attempt === 3) {
+          console.error(e instanceof Error ? e.message : e);
+          if (isConnectionDrop(e)) console.error("The connection kept dropping. Nothing was saved. Try again on a steadier connection (Wi-Fi rather than a phone hotspot).");
+          process.exit(1);
+        }
+        console.log(`\nThe connection to the database dropped (${(e as NodeJS.ErrnoException).code ?? "network"}). Nothing was saved. Trying again in 10 seconds (attempt ${attempt + 1} of 3)…`);
+        await new Promise((r) => setTimeout(r, 10_000));
+      }
+    }
+  })();
 }
