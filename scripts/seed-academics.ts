@@ -5,7 +5,7 @@
  * All people are fictional; contact details use .example domains or 0700 numbers.
  */
 import type { Client } from "pg";
-import { demo, staffNo, lit } from "./demo-config";
+import { demo, staffNo, lit, named, person } from "./demo-config";
 
 type Ids = Record<string, number>;
 
@@ -75,7 +75,7 @@ const SUBJECTS: [string, string][] = [
   ["IRS", "Islamic Religious Studies"], ["BSC", "Basic Science"], ["BTE", "Basic Technology"], ["BUS", "Business Studies"],
   ["CIV", "Civic Education"], ["SOS", "Social Studies"], ["CMP", "Computer Studies"], ["BIO", "Biology"],
   ["CHM", "Chemistry"], ["PHY", "Physics"], ["ECO", "Economics"], ["GOV", "Government"],
-  ["LIT", "Literature in English"], ["FMT", "Further Mathematics"],
+  ["LIT", "Literature in English"], ["FMT", "Further Mathematics"], ["QUR", "Qur'an"], ["ARB", "Arabic Language"],
 ];
 
 // subject codes per level; a trailing * marks an elective
@@ -86,10 +86,20 @@ const LEVEL_SUBJECTS: Record<string, string[]> = {
   senior_secondary: ["ENG", "MTH", "CIV", "BIO", "CHM", "PHY", "ECO", "GOV", "LIT*", "FMT*", "CMP*"],
 };
 
+// Islamic school: every pupil takes Islamic Studies; JSS and SS also take Qur'an and Arabic.
+const ISLAMIC_LEVEL_SUBJECTS: Record<string, string[]> = {
+  nursery: LEVEL_SUBJECTS.nursery,
+  primary: ["ENG", "MTH", "BST", "NV", "VR", "QR", "YOR", "IRS"],
+  junior_secondary: ["ENG", "MTH", "BSC", "BTE", "BUS", "CIV", "SOS", "CMP", "YOR", "IRS", "QUR", "ARB"],
+  senior_secondary: ["ENG", "MTH", "CIV", "BIO", "CHM", "PHY", "ECO", "GOV", "IRS", "QUR", "ARB", "LIT*", "FMT*", "CMP*"],
+};
+const levelSubjects = () => (demo.profile === "islamic" ? ISLAMIC_LEVEL_SUBJECTS : LEVEL_SUBJECTS);
+
 async function subjects(c: Client, school: number, codes?: string[]): Promise<Ids> {
   const ids: Ids = {};
+  const wanted = codes ?? Object.values(levelSubjects()).flat().map((c) => c.replace("*", ""));
   for (const [code, name] of SUBJECTS) {
-    if (codes && !codes.includes(code)) continue;
+    if (!wanted.includes(code)) continue;
     ids[code] = await ins(c, "subjects", { school_id: school, code, name });
   }
   return ids;
@@ -98,7 +108,7 @@ async function subjects(c: Client, school: number, codes?: string[]): Promise<Id
 async function classSubjects(c: Client, school: number, sessionIds: number[], defs: ClassDef[], classIds: Ids, subj: Ids) {
   for (const sid of sessionIds) {
     for (const d of defs) {
-      for (const raw of LEVEL_SUBJECTS[d.level]) {
+      for (const raw of levelSubjects()[d.level]) {
         const code = raw.replace("*", "");
         if (!subj[code]) continue;
         await c.query("insert into class_subjects(school_id, session_id, class_id, subject_id, is_core) values ($1,$2,$3,$4,$5)",
@@ -118,7 +128,8 @@ async function staff(c: Client, school: number, list: StaffDef[], users: Map<str
   const poss: Ids = {};
   const ids: Ids = {};
   for (const d of list) {
-    const s = d.key === "principal" ? { ...d, ...demo.principal, no: staffNo(d.no) } : { ...d, no: staffNo(d.no) };
+    const [first, last] = person(d.first, d.last);
+    const s = d.key === "principal" ? { ...d, ...demo.principal, no: staffNo(d.no) } : { ...d, first, last, no: staffNo(d.no) };
     depts[s.dept] ??= await ins(c, "departments", { school_id: school, name: s.dept });
     poss[s.pos] ??= await ins(c, "positions", { school_id: school, name: s.pos });
     ids[s.key] = await ins(c, "staff", {
@@ -152,9 +163,9 @@ async function people(
   const famIds: Ids = {};
   const guardianIds: Ids = {};
   for (const f of families) {
-    famIds[f.name] = await ins(c, "families", { school_id: school, name: f.name, address: f.address });
+    famIds[f.name] = await ins(c, "families", { school_id: school, name: named(f.name), address: f.address });
     guardianIds[f.name] = await ins(c, "guardians", {
-      school_id: school, family_id: famIds[f.name], full_name: f.guardian, phone: f.phone, email: f.email ? demo.email(f.email) : null,
+      school_id: school, family_id: famIds[f.name], full_name: named(f.guardian), phone: f.phone, email: f.email ? demo.email(f.email) : null,
       occupation: f.occupation, address: f.address, user_id: f.userEmail ? users.get(f.userEmail) ?? null : null,
     });
   }
@@ -166,10 +177,11 @@ async function people(
     seq[year] = (seq[year] ?? 0) + 1;
     const admission = `${code}/${year}/${String(seq[year]).padStart(4, "0")}`;
     const fam = families.find((f) => f.name === s.family)!;
+    const [first, last] = person(s.first, s.last);
     const id = await ins(c, "students", {
-      school_id: school, admission_no: admission, first_name: s.first, middle_name: s.middle ?? "", last_name: s.last,
+      school_id: school, admission_no: admission, first_name: first, middle_name: s.middle ?? "", last_name: last,
       gender: s.gender, date_of_birth: s.dob, admitted_on: s.admitted, family_id: famIds[s.family], state_of_origin: "Lagos",
-      religion: "", address: fam.address, status: s.status ?? "active", status_changed_on: s.statusOn ?? null,
+      religion: demo.profile === "islamic" ? "Islam" : "", address: fam.address, status: s.status ?? "active", status_changed_on: s.statusOn ?? null,
     });
     ids[`${s.first} ${s.last}`] = id;
     await c.query(
@@ -178,7 +190,7 @@ async function people(
     );
     ec++;
     await ins(c, "emergency_contacts", {
-      school_id: school, student_id: id, full_name: `${fam.relationship === "father" ? "Mrs." : "Mr."} ${s.last}`,
+      school_id: school, student_id: id, full_name: `${fam.relationship === "father" ? "Mrs." : "Mr."} ${last}`,
       relationship: fam.relationship === "father" ? "Mother" : "Father", phone: phone(5000 + ec), priority: 1,
     });
 
@@ -316,6 +328,12 @@ const GMS_STAFF: StaffDef[] = [
   { key: "emeka", no: "GMS/STF/0008", title: "Mr.", first: "Emeka", last: "Nwosu", gender: "male", dept: "Administration", pos: "Security officer", phone: phone(1304), type: "contract", employed: "2021-03-01", qualification: "SSCE" },
 ];
 
+// Islamic school: two Islamic Studies teachers (Arabic and Qur'an; Islamic Religious Studies).
+const ISLAMIC_STAFF: StaffDef[] = [
+  { key: "ustaz", no: "GMS/STF/0009", title: "Mr.", first: "Abdulwahab", last: "Adigun", gender: "male", dept: "Islamic Studies", pos: "Subject teacher", phone: phone(1305), employed: "2016-09-12", qualification: "B.A. Arabic and Islamic Studies" },
+  { key: "ustazah", no: "GMS/STF/0010", title: "Mrs.", first: "Maryam", last: "Abdulkareem", gender: "female", dept: "Islamic Studies", pos: "Subject teacher", phone: phone(1306), employed: "2019-09-16", qualification: "B.A. (Ed.) Islamic Studies" },
+];
+
 export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA?: number }, users: Map<string, number>) {
   const gmsAdmin = users.get("principal@greenfield.example")!;
 
@@ -324,8 +342,10 @@ export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA?: n
   const { classIds, armIds } = await classes(c, schoolIds.GMS, GMS_CLASSES);
   const subj = await subjects(c, schoolIds.GMS);
   await classSubjects(c, schoolIds.GMS, Object.values(gs), GMS_CLASSES, classIds, subj);
-  const st = await staff(c, schoolIds.GMS, GMS_STAFF, users);
-  await c.query("insert into number_sequences(school_id, kind, year, last_value) values ($1,'staff',0,$2)", [schoolIds.GMS, GMS_STAFF.length]);
+  const islamic = demo.profile === "islamic";
+  const staffList = islamic ? [...GMS_STAFF, ...ISLAMIC_STAFF] : GMS_STAFF;
+  const st = await staff(c, schoolIds.GMS, staffList, users);
+  await c.query("insert into number_sequences(school_id, kind, year, last_value) values ($1,'staff',0,$2)", [schoolIds.GMS, staffList.length]);
 
   const cur = gs["2026/2027"];
   const classTeachers: [string, string][] = [
@@ -341,6 +361,9 @@ export async function seedAcademics(c: Client, schoolIds: { GMS: number; CVA?: n
     ["JSS 1 A", "MTH", "tunde"], ["JSS 1 B", "MTH", "tunde"], ["SS 1 A", "MTH", "tunde"], ["SS 1 A", "FMT", "tunde"],
     ["JSS 1 A", "BSC", "kemi"], ["JSS 1 B", "BSC", "kemi"], ["SS 1 A", "BIO", "kemi"], ["SS 2 A", "BIO", "kemi"], ["SS 3 A", "BIO", "kemi"],
   ];
+  if (islamic)
+    for (const arm of ["JSS 1 A", "JSS 1 B", "JSS 2 A", "JSS 3 A", "SS 1 A", "SS 2 A", "SS 3 A"])
+      subjectTeachers.push([arm, "ARB", "ustaz"], [arm, "QUR", "ustaz"], [arm, "IRS", "ustazah"]);
   for (const [arm, code, who] of subjectTeachers)
     await c.query("insert into subject_teacher_assignments(school_id, session_id, class_arm_id, subject_id, staff_id) values ($1,$2,$3,$4,$5)",
       [schoolIds.GMS, cur, armIds[arm], subj[code], st[who]]);

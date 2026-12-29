@@ -6,10 +6,11 @@
  * classes whose register for the last day was not taken.
  */
 import type { Client } from "pg";
-import { demo, lit } from "./demo-config";
+import { demo, lit, person } from "./demo-config";
 
 export async function seedAttendance(c: Client, school: number, users: Map<string, number>) {
   const admin = users.get("principal@greenfield.example")!;
+  const tobi = person("Tobi", "Adewale");   // the pupil with poor attendance
   const { rows: [term] } = await c.query<{ id: number; starts_on: string; ends_on: string }>(
     `select t.id, t.starts_on, t.ends_on from terms t where t.school_id = $1 and t.status = 'active'`, [school]);
 
@@ -17,7 +18,7 @@ export async function seedAttendance(c: Client, school: number, users: Map<strin
     `insert into school_holidays(school_id, name, starts_on, ends_on, created_by) values
        ($1, 'Independence Day', '2026-10-01', '2026-10-01', $2),
        ($1, 'Mid-term break', '2026-10-26', '2026-10-30', $2),
-       ($1, 'Christmas and New Year', '2026-12-21', '2027-01-08', $2)`,
+       ($1, ${lit(demo.profile === "islamic" ? "End-of-term holiday" : "Christmas and New Year")}, '2026-12-21', '2027-01-08', $2)`,
     [school, admin],
   );
 
@@ -52,15 +53,15 @@ export async function seedAttendance(c: Client, school: number, users: Map<strin
     `insert into attendance_records(school_id, register_id, student_id, status, note, updated_by)
      select $1, r.id, e.student_id,
             case
-              when s.first_name = 'Tobi' and s.last_name = 'Adewale' then
+              when s.first_name = ${lit(tobi[0])} and s.last_name = ${lit(tobi[1])} then
                 case when h < 42 then 'absent' when h < 50 then 'late' when h < 52 then 'excused' else 'present' end
-              when s.first_name = 'Ifeoma' then
+              when s.first_name = ${lit(person("Ifeoma", "Nwachukwu")[0])} then
                 case when h < 36 then 'absent' when h < 40 then 'late' else 'present' end
               else
                 case when h < 4 then 'absent' when h < 9 then 'late' when h < 10 then 'excused' else 'present' end
             end,
             case
-              when s.first_name = 'Tobi' and s.last_name = 'Adewale' and h < 42 then 'No explanation given'
+              when s.first_name = ${lit(tobi[0])} and s.last_name = ${lit(tobi[1])} and h < 42 then 'No explanation given'
               when h between 9 and 9 then 'Hospital appointment'
               else ''
             end,

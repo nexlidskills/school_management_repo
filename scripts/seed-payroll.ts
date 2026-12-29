@@ -95,6 +95,10 @@ export async function seedPayroll(c: Client, gms: number, userIds: Map<string, n
     ["GMS/STF/0006", "Graduate staff", "Fidelity Bank", "6012237784", [["Staff loan repayment", 25000, "₦150,000 loan, Sept 2026 to Feb 2027"]]],
     ["GMS/STF/0007", "Graduate staff", "Zenith Bank", "2211906458", [["Responsibility allowance", 30000, "Head of Sciences"]]],
     ["GMS/STF/0008", "Support staff", "Wema Bank", "0239917765", []],
+    ...(demo.profile === "islamic" ? [
+      ["GMS/STF/0009", "Graduate staff", "Jaiz Bank", "0004417728", []],
+      ["GMS/STF/0010", "Graduate staff", "Jaiz Bank", "0004418863", [["Cooperative savings", 10000, "Staff cooperative"]]],
+    ] as [string, string, string, string, [string, number, string][]][] : []),
   ];
   for (const [no, s, bank, acct, extras] of pay) {
     const st = (await c.query<{ id: number; name: string }>(

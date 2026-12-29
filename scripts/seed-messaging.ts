@@ -53,7 +53,7 @@ export async function seedMessaging(c: Client, gms: number, userIds: Map<string,
     {
       author: principal, audience: "everyone", channels: ["in_app", "sms"], publish: "2026-12-11 10:15+01",
       title: "Second term resumes on Monday 11 January 2027",
-      body: "Dear parents and staff,\n\nFirst term ends on Friday 18 December 2026. The school will resume for the second term on Monday 11 January 2027. Boarders return on Sunday 10 January between 2 pm and 6 pm.\n\nSecond-term bills will be shared before resumption. We wish you all a happy Christmas and a prosperous New Year.\n\n" + demo.principalName + "\nPrincipal",
+      body: "Dear parents and staff,\n\nFirst term ends on Friday 18 December 2026. The school will resume for the second term on Monday 11 January 2027. Boarders return on Sunday 10 January between 2 pm and 6 pm.\n\nSecond-term bills will be shared before resumption. " + (demo.profile === "islamic" ? "We wish you all a restful holiday." : "We wish you all a happy Christmas and a prosperous New Year.") + "\n\n" + demo.principalName + "\nPrincipal",
       readBy: [eze, tunde, bursar],
     },
     {
@@ -73,7 +73,11 @@ export async function seedMessaging(c: Client, gms: number, userIds: Map<string,
       body: "All teaching and non-teaching staff should attend the end-of-term review meeting on Thursday 17 December 2026 at 2 pm in the staff room. Class teachers should bring their class attendance summaries.",
       readBy: [ngozi],
     },
-    {
+    demo.profile === "islamic" ? {
+      author: principal, audience: "all_parents", channels: ["in_app", "sms"],
+      title: "Inter-house Qur'an recitation competition",
+      body: "Our inter-house Qur'an recitation competition (Musabaqah) holds on Thursday 17 December at 10 am in the school hall. Parents are welcome to attend.\n\nPupils from Primary 1 to SS 3 will recite, and the winners will be announced at the end-of-term assembly.",
+    } : {
       author: principal, audience: "all_parents", channels: ["in_app", "sms"],
       title: "End-of-year party for nursery pupils",
       body: "Nursery pupils will have their end-of-year party on Friday 18 December. Pupils may come in party clothes.",

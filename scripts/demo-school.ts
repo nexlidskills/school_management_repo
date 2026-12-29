@@ -5,6 +5,7 @@
  * school can try every module. Runs as the owner, from your own computer:
  *
  *   npm run db:demo-school -- <SHORT CODE>
+ *   npm run db:demo-school -- <SHORT CODE> --islamic   (a Muslim school: see demo-islamic.ts)
  *
  * The school's own administrator is used as the principal in the demo records.
  * Six demo logins are added (a bursar, two teachers and three parents) with
@@ -15,7 +16,8 @@
  */
 import { Client } from "pg";
 import { hashPassword, temporaryPassword } from "../src/lib/auth/password";
-import { demo } from "./demo-config";
+import { demo, named } from "./demo-config";
+import { applyIslamicProfile } from "./demo-islamic";
 import { seedAcademics } from "./seed-academics";
 import { seedAttendance } from "./seed-attendance";
 import { seedResults } from "./seed-results";
@@ -26,7 +28,7 @@ import { seedPromotion } from "./seed-promotion";
 import { seedActivity } from "./seed-activity";
 
 const LEVELS = ["nursery", "primary", "junior_secondary", "senior_secondary"];
-const PEOPLE = [
+const STANDARD_PEOPLE = [
   { key: "bursar@greenfield.example", name: "Mr. Ibrahim Musa", role: "bursar", title: "Bursar" },
   { key: "ngozi.okafor@greenfield.example", name: "Mrs. Ngozi Okafor", role: "teacher", title: "Class teacher" },
   { key: "tunde.bakare@greenfield.example", name: "Mr. Tunde Bakare", role: "teacher", title: "Mathematics teacher" },
@@ -41,7 +43,9 @@ export function isConnectionDrop(e: unknown) {
   return /ECONNRESET|ETIMEDOUT|EPIPE|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|Connection terminated|connection timeout|socket hang up/i.test(m);
 }
 
-export async function loadDemoSchool(ownerUrl: string, code: string, log = console.log) {
+export async function loadDemoSchool(ownerUrl: string, code: string, log = console.log, islamic = false) {
+  if (islamic) applyIslamicProfile();
+  const PEOPLE = STANDARD_PEOPLE.map((p) => ({ ...p, name: named(p.name) }));
   // Keep-alive, and no crash when the network drops: the running query fails
   // instead, the transaction is rolled back by the server, and the caller retries.
   const c = new Client({ connectionString: ownerUrl, keepAlive: true, keepAliveInitialDelayMillis: 10_000 });
@@ -68,7 +72,7 @@ export async function loadDemoSchool(ownerUrl: string, code: string, log = conso
         where m.school_id = $1 and m.role = 'school_admin' order by m.id limit 1`, [s.id])).rows[0];
     if (!admin) throw new Error(`${s.name} has no school administrator.`);
     const domain = `${s.short_code.toLowerCase().replace(/[^a-z0-9]/g, "")}.demo.example`;
-    const mail = (e: string) => (e === "principal@greenfield.example" ? admin.email ?? "" : `${e.split("@")[0]}@${domain}`);
+    const mail = (e: string) => (e === "principal@greenfield.example" ? admin.email ?? "" : `${named(e.split("@")[0])}@${domain}`);
     const taken = await c.query("select email from users where email = any($1)", [PEOPLE.map((p) => mail(p.key))]);
     if (taken.rowCount) throw new Error(`Demo logins already exist (${taken.rows.map((r) => r.email).join(", ")}).`);
 
@@ -122,7 +126,7 @@ export async function loadDemoSchool(ownerUrl: string, code: string, log = conso
     await c.query("commit");
 
     const count = async (t: string) => (await c.query(`select count(*)::int n from ${t} where school_id = $1`, [s.id])).rows[0].n;
-    log(`\nDemo data loaded into ${s.name} (${s.short_code}):`);
+    log(`\n${islamic ? "Islamic school demo" : "Demo"} data loaded into ${s.name} (${s.short_code}):`);
     log(`  ${await count("students")} students, ${await count("staff")} staff, ${await count("classes")} classes, ` +
       `${await count("invoices")} bills, ${await count("payments")} payments, ${await count("payroll_runs")} payroll runs, ${entries} activity entries`);
     log(`\nThe principal (${admin.full_name}) signs in with their own password. Demo logins, all with the password below:`);
@@ -138,14 +142,16 @@ export async function loadDemoSchool(ownerUrl: string, code: string, log = conso
 
 if (process.argv[1]?.endsWith("demo-school.ts")) {
   const url = process.env.DATABASE_OWNER_URL;
-  const code = process.argv[2] ?? process.env.DEMO_SCHOOL_CODE;
+  const args = process.argv.slice(2);
+  const islamic = args.some((a) => /^--(islamic|muslim)$/i.test(a));
+  const code = args.find((a) => !a.startsWith("--")) ?? process.env.DEMO_SCHOOL_CODE;
   if (!url) { console.error("DATABASE_OWNER_URL is not set (put it in .env.production.local)."); process.exit(1); }
   if (!code) { console.error("Give the school's short code: npm run db:demo-school -- GMS"); process.exit(1); }
   (async () => {
     console.log("Loading the demo data. From Nigeria this takes several minutes: keep this window open and stay online.");
     for (let attempt = 1; ; attempt++) {
       try {
-        await loadDemoSchool(url, code);
+        await loadDemoSchool(url, code, console.log, islamic);
         return;
       } catch (e) {
         if (!isConnectionDrop(e) || attempt === 3) {

@@ -24,6 +24,7 @@
  * database functions as the app, signed in as the bursar or principal.
  */
 import type { Client } from "pg";
+import { person } from "./demo-config";
 
 const N = (naira: number) => naira * 100;   // kobo
 
@@ -82,7 +83,7 @@ export async function seedFinance(c: Client, schools: { GMS: number; CVA?: numbe
   ]);
 
   const sid = async (first: string, last: string) =>
-    val<number>(c, "select id from students where school_id = $1 and first_name = $2 and last_name = $3", [gms, first, last]);
+    val<number>(c, "select id from students where school_id = $1 and first_name = $2 and last_name = $3", [gms, ...person(first, last)]);
 
   // Optional fees
   for (const [first, last] of [["Tobi", "Adewale"], ["Precious", "Adewale"], ["Kunle", "Adewale"], ["David", "Etim"], ["Victor", "Etim"]])

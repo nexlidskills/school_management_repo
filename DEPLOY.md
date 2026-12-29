@@ -85,6 +85,10 @@ administrator as the principal, and adds six demo logins (`…@<code>.demo.examp
 password printed once. The data cannot be removed later, so use a school account meant for
 testing.
 
+For an Islamic school, add `--islamic`: `npm run db:demo-school -- <SHORT CODE> --islamic`. The
+same records, with Muslim families and pupils, mostly Muslim staff (two Christian teachers), two
+Islamic Studies teachers, and Qur'an, Arabic and Islamic Studies for every JSS and SS pupil.
+
 Never run `npm run db:reset` or `npm run db:seed` against production.** Both
 refuse to run with `NODE_ENV=production`, but do not rely on that: keep the
 production URL only in `.env.production.local`, never in `.env.local`.
