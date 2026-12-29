@@ -51,7 +51,7 @@ const ENTRIES: string[] = [
   `select r.school_id, r.approved_by, r.approved_by_name, ${ROLE("r.approved_by", "r.school_id")}, 'payroll.approved', 'payroll_run', r.id::text,
      'Approved ' || r.run_no, r.approved_at
    from payroll_runs r where r.approved_at is not null and r.approved_by is not null`,
-  `select r.school_id, r.approved_by, r.paid_by_name, ${ROLE("(select id from users where full_name = r.paid_by_name limit 1)", "r.school_id")}, 'payroll.paid', 'payroll_run', r.id::text,
+  `select r.school_id, r.approved_by, r.paid_by_name, ${ROLE("(select u.id from users u join memberships m on m.user_id = u.id and m.school_id = r.school_id where u.full_name = r.paid_by_name limit 1)", "r.school_id")}, 'payroll.paid', 'payroll_run', r.id::text,
      'Marked ' || r.run_no || ' paid (' || coalesce(r.pay_reference, '') || ')', r.paid_at
    from payroll_runs r where r.paid_at is not null`,
   `select e.school_id, e.recorded_by, e.recorded_by_name, ${ROLE("e.recorded_by", "e.school_id")}, 'expense.recorded', 'expense', e.id::text,

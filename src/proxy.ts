@@ -14,6 +14,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // The health check is public (it reveals no data) so uptime monitors can reach it.
+  // The privacy notice is public, so parents can read it before signing in.
   // The app's install files (manifest, icons, service worker, offline page) hold no school data.
-  matcher: ["/((?!login|api/health|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|offline.html|icons/).*)"],
+  matcher: ["/((?!login|privacy|api/health|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|sw.js|offline.html|icons/).*)"],
 };

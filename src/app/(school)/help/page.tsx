@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { requireSchoolUser, getSchoolFeatures } from "@/lib/auth/session";
 import type { SchoolRole } from "@/lib/permissions";
@@ -19,7 +20,7 @@ export default async function HelpPage() {
     <>
       <PageHeader title="Help" intro={`How to use Termly as ${AS[role]}. Only the parts your school uses are shown.`} />
       <HelpGuide topics={topics} />
-      <p className="text-sm text-muted">Something not covered here? Ask your school administrator{role === "school_admin" ? ", or contact the Termly team" : ""}.</p>
+      <p className="text-sm text-muted">Something not covered here? Ask your school administrator{role === "school_admin" ? ", or contact the Termly team" : ""}. How your records are kept: <Link href="/privacy" className="underline">privacy notice</Link>.</p>
     </>
   );
 }

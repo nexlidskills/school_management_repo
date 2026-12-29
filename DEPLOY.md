@@ -236,3 +236,10 @@ one deploys (add columns and tables; remove old ones in a later release).
 - [ ] Login clean-up scheduled; uptime monitor on `/api/health`
 - [ ] Plan prices set; the product name decided
 - [ ] Each school's privacy notice covers its students' and parents' data (NDPA 2023)
+
+## Privacy notice contact
+
+The privacy notice at `/privacy` is public, and is linked from the sign-in page and Help.
+Its contact line comes from `TERMLY_CONTACT`. Vercel → Settings → Environment Variables →
+add `TERMLY_CONTACT` (for example `0806 000 0000 (call or WhatsApp)` or a support email),
+for Production, then redeploy. Without it, the page tells people to contact their school.

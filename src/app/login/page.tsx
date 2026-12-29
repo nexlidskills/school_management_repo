@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
+import Link from "next/link";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -23,6 +24,7 @@ export default async function LoginPage() {
         <h2 className="mb-1 text-2xl">Sign in</h2>
         <p className="mb-6 text-muted">Staff, parents and administrators all sign in here.</p>
         <LoginForm />
+        <p className="mt-8 text-sm text-muted"><Link href="/privacy" className="underline">Privacy notice</Link>: what Termly keeps and who can see it.</p>
       </section>
     </main>
   );
