@@ -84,6 +84,8 @@ export const HELP: HelpTopic[] = [
       "The bursar sets up fees and records payments (see the bursar's section). The dashboard and Fees page show billed, paid and outstanding for the term.",
       "Discount requests (for example a sibling or staff-child discount) wait for your approval under Fees → Discounts.",
       "A payment is never edited or deleted. If one was recorded wrongly, the bursar requests a reversal and you approve or refuse it, with a reason.",
+      "Reports → Outstanding fees (debtors) lists every pupil who owes, largest first, with the parent's name and phone number to call.",
+      "From that list, Remind parents who owe sends a polite reminder to only those parents, in the app and as a phone notification. Each parent sees their own child's balance. Families with no parent sign-in are listed for you to call.",
     ],
   },
   {
@@ -170,7 +172,8 @@ export const HELP: HelpTopic[] = [
   {
     id: "reports-bursar", title: "Financial reports", roles: ["bursar"], feature: "reports",
     steps: [
-      "Reports shows the financial reports: fees billed and collected by term, debtors, payment history for any dates, statements, income and expenditure, and salaries.",
+      "Reports shows the financial reports: fees billed and collected by term, debtors (with each parent's phone number, largest debt first), payment history for any dates, statements, income and expenditure, and salaries.",
+      "To send parents a fee reminder through Termly, ask the principal: they can send one from the debtors list.",
       "Download any of them as CSV (for Excel) or PDF. Downloads are recorded in the activity log.",
       "Bursars cannot see or change results.",
     ],

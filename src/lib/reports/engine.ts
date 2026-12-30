@@ -16,7 +16,7 @@ import { todayLagos } from "@/lib/school";
  */
 
 export type Kind = "text" | "int" | "num" | "pct" | "money" | "date";
-export type Column = { label: string; kind?: Kind };
+export type Column = { label: string; kind?: Kind; nowrap?: boolean };   // nowrap: keep on one line on screen (e.g. phone numbers)
 export type Cell = string | number | null;
 
 export type ReportTable = {

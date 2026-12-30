@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireSchoolUser, contextOf, getSchoolFeatures } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
 import { requireFeature } from "@/lib/guards";
+import { roleCan } from "@/lib/permissions";
+import Link from "next/link";
 import { canRun, display, filterQuery, missingFeatures, resolveFilters, type Kind, type ReportTable } from "@/lib/reports/engine";
 import { reportBySlug } from "@/lib/reports/defs";
 import { FEATURE_NAMES } from "@/lib/reports/names";
@@ -25,7 +27,7 @@ function ResultTable({ t }: { t: ReportTable }) {
         <tbody>
           {t.rows.map((r, i) => (
             <tr key={i}>
-              {r.map((v, j) => <td key={j} className={right(t.columns[j]?.kind) ? "text-right tabular-nums whitespace-nowrap" : t.columns[j]?.kind === "date" ? "whitespace-nowrap" : ""}>{display(v, t.columns[j]?.kind)}</td>)}
+              {r.map((v, j) => <td key={j} className={right(t.columns[j]?.kind) ? "text-right tabular-nums whitespace-nowrap" : t.columns[j]?.kind === "date" || t.columns[j]?.nowrap ? "whitespace-nowrap" : ""}>{display(v, t.columns[j]?.kind)}</td>)}
             </tr>
           ))}
           {t.totals ? (
@@ -143,7 +145,10 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/r
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm"><b>{table.subtitle}</b> · {table.rows.length} row{table.rows.length === 1 ? "" : "s"}</p>
             {table.rows.length ? (
-              <span className="flex gap-2">
+              <span className="flex flex-wrap gap-2">
+                {def.slug === "outstanding" && roleCan(role, "announcements.publish") && features.has("messaging") ? (
+                  <Link href={`/fees/reminders?${q}`} className="btn btn-sm">Remind parents who owe</Link>
+                ) : null}
                 <a href={`/reports/${def.slug}/csv?${q}`} className="btn btn-ghost btn-sm" download>Download CSV</a>
                 <a href={`/reports/${def.slug}/pdf?${q}`} className="btn btn-ghost btn-sm" target="_blank" rel="noopener">Download PDF</a>
               </span>

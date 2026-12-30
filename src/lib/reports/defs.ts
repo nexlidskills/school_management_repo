@@ -5,6 +5,7 @@ import { attendancePercent, studentSummaries } from "@/lib/attendance";
 import { accountFor, statement } from "@/lib/finance";
 import { incomeAndExpenditure } from "@/lib/expenses";
 import { METHOD_LABELS } from "@/lib/money";
+import { formatPhone } from "@/lib/identifiers";
 import { OUTCOMES } from "@/lib/promotion";
 import { ROLE_LABELS, type SchoolRole } from "@/lib/permissions";
 import { EMPLOYMENT_TYPES, ENROLLMENT_STATUS_LABELS, LEVEL_LABELS, STAFF_STATUS_LABELS, STUDENT_STATUS_LABELS, type Level } from "@/lib/school";
@@ -307,19 +308,27 @@ const outstanding: ReportDef = {
     const label = f.arm?.label ?? null;
     const r = await table(tx, sql`
       with b as (${termBills(f.term?.id ?? null)})
-      select s.admission_no, ${NAME} as name, f.name as family, string_agg(distinct b.class_label, ', ') as classes, count(*)::int as bills,
+      select s.admission_no, ${NAME} as name, string_agg(distinct b.class_label, ', ') as classes,
+             min(pg.name) as parent, min(pg.phone) as phone, count(*)::int as bills,
              sum(b.total_kobo)::bigint as billed, sum(b.paid_kobo)::bigint as paid, sum(b.total_kobo - b.paid_kobo)::bigint as owing, min(b.due_on) as due
-      from b join students s on s.id = b.student_id left join families f on f.id = s.family_id
+      from b join students s on s.id = b.student_id
+      left join lateral (
+        -- The parent to call: the main contact first, then anyone with a phone number.
+        select coalesce(g.title || ' ', '') || g.full_name as name, g.phone
+        from student_guardians sg join guardians g on g.id = sg.guardian_id
+        where sg.student_id = s.id
+        order by sg.is_primary desc, g.phone is null, g.id limit 1) pg on true
       where b.paid_kobo < b.total_kobo and (${label}::text is null or b.class_label = ${label}::text)
-      group by s.id, f.name order by 8 desc, s.last_name, s.first_name`);
-    const out = r.map((x) => [x.admission_no, x.name, x.family, x.classes, x.bills, x.billed, x.paid, x.owing, x.due] as Cell[]);
+      group by s.id order by 9 desc, s.last_name, s.first_name`);
+    const out = r.map((x) => [x.admission_no, x.name, x.classes, x.parent, formatPhone(x.phone as string | null), x.bills, x.billed, x.paid, x.owing, x.due] as Cell[]);
     return {
       subtitle: words(termWords(f), f.arm?.label ?? "All classes"),
-      columns: [{ label: "Admission no." }, { label: "Name" }, { label: "Family" }, { label: "Class" }, { label: "Bills owing", kind: "int" },
-        { label: "Billed", kind: "money" }, { label: "Paid", kind: "money" }, { label: "Outstanding", kind: "money" }, { label: "Earliest due", kind: "date" }],
+      columns: [{ label: "Admission no." }, { label: "Name" }, { label: "Class" }, { label: "Parent / guardian" }, { label: "Phone", nowrap: true },
+        { label: "Bills owing", kind: "int" }, { label: "Billed", kind: "money" }, { label: "Paid", kind: "money" }, { label: "Outstanding", kind: "money" },
+        { label: "Earliest due", kind: "date" }],
       rows: out,
-      totals: out.length ? ["", plural(out.length, "student"), "", "", sum(out, 4), sum(out, 5), sum(out, 6), sum(out, 7), null] : undefined,
-      notes: ["Class is the class printed on the bill. Credit held on a family account is not deducted here; see the student's statement."],
+      totals: out.length ? ["", plural(out.length, "student"), "", "", "", sum(out, 5), sum(out, 6), sum(out, 7), sum(out, 8), null] : undefined,
+      notes: ["Class is the class printed on the bill. The parent shown is the main contact. Credit held on a family account is not deducted here; see the student's statement."],
     };
   },
 };

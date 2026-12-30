@@ -80,7 +80,9 @@ describe("reports", () => {
     expect(Number(billed.totals![3]) + Number(billed.totals![4]) + Number(billed.totals![5])).toBe(Number(db.billed));
     expect(collected.totals![2]).toBe(Number(db.billed));
     expect(collected.totals![3]).toBe(Number(db.paid));
-    expect(owing.totals![7]).toBe(Number(db.billed) - Number(db.paid));
+    expect(owing.totals![8]).toBe(Number(db.billed) - Number(db.paid));
+    // Each debtor row names a parent to call.
+    expect(owing.rows.every((r) => String(r[3]).length > 0)).toBe(true);
   });
 
   it("a teacher's reports hold only the teacher's own students", async () => {
