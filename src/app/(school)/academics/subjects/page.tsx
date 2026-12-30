@@ -48,8 +48,8 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/academi
         {!data.session ? <Empty>Create a session first.</Empty> : (
           <>
             <p className="mb-3 text-sm text-muted">
-              Session {data.session.name}. Tick the subjects each class takes. “Elective” means only some students take it
-              (for example Further Mathematics or Islamic Religious Studies).
+              Session {data.session.name}. Tick the subjects each class takes. Tick “Optional” if only some pupils take it, for example
+              CRS or IRS, or Further Mathematics. Leave it unticked if every pupil takes the subject.
             </p>
             <div className="grid gap-3">
               {data.classes.map((c) => {
@@ -59,7 +59,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/academi
                     <summary className="cursor-pointer">
                       <b>{c.name}</b>{" "}
                       <span className="text-sm text-muted">
-                        {mine.length} subjects{mine.some((m) => !m.is_core) ? `, ${mine.filter((m) => !m.is_core).length} elective` : ""}
+                        {mine.length} subjects{mine.some((m) => !m.is_core) ? `, ${mine.filter((m) => !m.is_core).length} optional` : ""}
                       </span>
                     </summary>
                     <ActionForm action={saveClassSubjects} submit={`Save ${c.name} subjects`} resetOnSuccess={false} className="mt-3 grid gap-3">
@@ -76,7 +76,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/academi
                               </label>
                               <label className="flex items-center gap-1 text-xs text-muted">
                                 <input type="checkbox" name="elective" value={s.id} defaultChecked={o ? !o.is_core : false} className="size-3.5" />
-                                Elective
+                                Optional
                               </label>
                             </div>
                           );

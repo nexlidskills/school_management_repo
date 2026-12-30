@@ -78,7 +78,7 @@ export default async function TeachersPage({ searchParams }: PageProps<"/academi
               {subs.map((s) => {
                 const t = data.subjectTeachers.find((x) => x.class_arm_id === a.id && x.subject_id === s.subject_id);
                 return (
-                  <Row key={s.subject_id} label={<>{s.name}{s.is_core ? "" : <span className="text-xs text-muted"> (elective)</span>}</>}>
+                  <Row key={s.subject_id} label={<>{s.name}{s.is_core ? "" : <span className="text-xs text-muted"> (optional)</span>}</>}>
                     <ActionForm action={assignSubjectTeacher} submit="Save" buttonClass="btn btn-ghost btn-sm" resetOnSuccess={false} className="flex items-center gap-2">
                       <input type="hidden" name="session_id" value={data.session.id} />
                       <input type="hidden" name="arm_id" value={a.id} />

@@ -160,7 +160,7 @@ export default async function ClassResultsPage({ params, searchParams }: PagePro
               <tbody>
                 {subjects.map((s) => (
                   <tr key={s.subject_id}>
-                    <td><b>{s.name}</b>{s.is_core ? null : <span className="ml-1 text-sm text-muted">(elective)</span>}</td>
+                    <td><b>{s.name}</b>{s.is_core ? null : <span className="ml-1 text-sm text-muted">(optional)</span>}</td>
                     <td>{s.teacher ?? <span className="text-muted">none</span>}</td>
                     <td><SheetChip status={s.status} /></td>
                     <td className="text-right tabular-nums">{s.sheet_id ? `${s.entered} of ${students.length}` : ""}</td>

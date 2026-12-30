@@ -51,7 +51,7 @@ export default async function SheetPage({ params, searchParams }: PageProps<"/re
       <BackLink href={backHref}>{sheet.can_review ? `${sheet.label} results` : "My subjects"}</BackLink>
       <PageHeader
         title={`${sheet.subject} · ${sheet.label}`}
-        intro={<>{sheet.term_name}, {sheet.session} · Subject teacher: {sheet.teacher ?? "none"}{sheet.is_core ? "" : " · elective"} · <SheetChip status={sheet.status} /></>}
+        intro={<>{sheet.term_name}, {sheet.session} · Subject teacher: {sheet.teacher ?? "none"}{sheet.is_core ? "" : " · optional"} · <SheetChip status={sheet.status} /></>}
         actions={<Link href={`/results/sheet/${sheet.id}/csv`} className="btn btn-ghost btn-sm" prefetch={false}>Download CSV</Link>}
       />
       <ResultsTabs current="" role={me.membership.role} term={sheet.term_id} />
