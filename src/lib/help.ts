@@ -173,7 +173,7 @@ export const HELP: HelpTopic[] = [
     id: "reports-bursar", title: "Financial reports", roles: ["bursar"], feature: "reports",
     steps: [
       "Reports shows the financial reports: fees billed and collected by term, debtors (with each parent's phone number, largest debt first), payment history for any dates, statements, income and expenditure, and salaries.",
-      "To send parents a fee reminder through Termly, ask the principal: they can send one from the debtors list.",
+      "From the debtors list, Remind parents who owe sends a polite fee reminder to only those parents, in the app and as a phone notification. Each parent sees their own child's balance. You can see who has read it, and withdraw it if it was sent by mistake.",
       "Download any of them as CSV (for Excel) or PDF. Downloads are recorded in the activity log.",
       "Bursars cannot see or change results.",
     ],

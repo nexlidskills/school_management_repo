@@ -107,7 +107,7 @@ export async function sentList(tx: Tx, mineOnly: boolean) {
 }
 
 export type AnnouncementRow = {
-  id: number; title: string; body: string; audience: string; channels: string[]; status: string;
+  id: number; title: string; body: string; audience: string; kind: string; channels: string[]; status: string;
   created_by: number | null; created_by_name: string; created_at: string;
   published_at: string | null; published_by_name: string;
   withdrawn_at: string | null; withdrawn_by_name: string; withdraw_reason: string;
@@ -116,7 +116,7 @@ export type AnnouncementRow = {
 
 export async function announcementById(tx: Tx, id: number) {
   return one<AnnouncementRow>(tx, sql`
-    select a.id, a.title, a.body, a.audience, a.channels, a.status, a.created_by, a.created_by_name, a.created_at,
+    select a.id, a.title, a.body, a.audience, a.kind, a.channels, a.status, a.created_by, a.created_by_name, a.created_at,
            a.published_at, a.published_by_name, a.withdrawn_at, a.withdrawn_by_name, a.withdraw_reason,
            r.read_at, r.id is not null as is_recipient
     from announcements a

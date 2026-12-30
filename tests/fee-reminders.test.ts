@@ -97,3 +97,57 @@ describe("fee reminders reach only the parents of pupils who owe", () => {
     });
   });
 });
+
+describe("the bursar can send fee reminders, and nothing else", () => {
+  const bursar = () => U["bursar@greenfield.example"];
+  const insert = (kind: string, audience = "students") =>
+    `insert into announcements(school_id, title, body, audience, kind, channels, created_by, created_by_name)
+     values (app.current_school_id(), 'School fees reminder', 'Please pay', '${audience}', '${kind}', array['in_app'], $1, 'Bursar') returning id`;
+  const target = "insert into announcement_targets(school_id, announcement_id, student_id) values (app.current_school_id(), $1, $2)";
+
+  it("a bursar cannot write an ordinary announcement", async () => {
+    await asApp(bursar(), S.GMS, async (c) => {
+      expect((await attempt(c, insert("general", "all_parents"), [bursar()]))?.code).toBe("42501");
+      expect((await attempt(c, insert("general"), [bursar()]))?.code).toBe("42501");
+      // A "fee reminder" to everyone is not allowed either.
+      expect((await attempt(c, insert("fee_reminder", "all_parents"), [bursar()]))?.code).toMatch(/42501|23514/);
+    });
+  });
+
+  it("a bursar's reminder that includes a pupil who has paid is refused", async () => {
+    const paid = (await owner.query("select id from students where school_id = 1 and last_name = 'Eze' limit 1")).rows[0].id;
+    await asApp(bursar(), S.GMS, async (c) => {
+      const id = (await c.query(insert("fee_reminder"), [bursar()])).rows[0].id;
+      await c.query(target, [id, paid]);
+      const e = await attempt(c, "select * from app.publish_announcement($1)", [id]);
+      expect(e?.message).toMatch(/only go to the parents of current pupils who owe/);
+    });
+  });
+
+  it("a bursar's reminder to pupils who owe reaches their parents, and the bursar sees who got it", async () => {
+    const ids = (await as(admin(), S.GMS, (tx) => owingStudents(tx, null, null))).map((r) => Number(r.id));
+    await owner.query("begin");
+    try {
+      const u = (await owner.query(`insert into users(full_name, email, password_hash) values ('Hauwa Musa', 'hauwa.musa2@test.example', 'x') returning id`)).rows[0].id;
+      await owner.query("insert into memberships(school_id, user_id, role) values (1, $1, 'parent')", [u]);
+      await owner.query("update guardians set user_id = $1 where school_id = 1 and full_name = 'Mrs. Hauwa Musa'", [u]);
+      await owner.query("select set_config('app.user_id', $1, true), set_config('app.school_id', '1', true)", [String(bursar())]);
+      const id = (await owner.query(insert("fee_reminder"), [bursar()])).rows[0].id;
+      for (const s of ids) await owner.query(target, [id, s]);
+      const r = (await owner.query("select * from app.publish_announcement($1)", [id])).rows[0];
+      expect(r.recipients).toBe(1);
+      // The bursar can withdraw their own reminder.
+      await owner.query("select app.withdraw_announcement($1, 'Sent by mistake')", [id]);
+      expect((await owner.query("select status from announcements where id = $1", [id])).rows[0].status).toBe("withdrawn");
+    } finally {
+      await owner.query("rollback");
+    }
+  });
+
+  it("a teacher cannot send a fee reminder", async () => {
+    const t = U["ngozi.okafor@greenfield.example"];
+    await asApp(t, S.GMS, async (c) => {
+      expect((await attempt(c, insert("fee_reminder"), [t]))?.code).toBe("42501");
+    });
+  });
+});

@@ -32,7 +32,8 @@ export default async function AnnouncementPage({ params, searchParams }: PagePro
     // Opening it marks it read (only the person's own notification can change).
     if (a.is_recipient && !a.read_at && a.status === "published")
       await tx.execute(sql`update announcement_recipients set read_at = now() where announcement_id = ${id} and user_id = ${me.userId}`);
-    const manage = canSend(me.membership.role) && (admin || a.created_by === me.userId);
+    const manage = (canSend(me.membership.role) || (a.kind === "fee_reminder" && roleCan(me.membership.role, "finance.remind")))
+      && (admin || a.created_by === me.userId);
     return {
       a, manage,
       targets: manage ? await announcementTargets(tx, id) : [],
@@ -57,7 +58,7 @@ export default async function AnnouncementPage({ params, searchParams }: PagePro
 
   return (
     <>
-      <BackLink href={manage ? "/announcements/sent" : "/announcements"}>{manage ? "Sent and drafts" : "Announcements"}</BackLink>
+      <BackLink href={manage ? "/announcements/sent" : "/announcements"}>{manage ? (canSend(me.membership.role) ? "Sent and drafts" : "My fee reminders") : "Announcements"}</BackLink>
       <PageHeader title={a.title}
         intro={a.published_at
           ? `From ${a.published_by_name} · ${formatDateTime(a.published_at)}`

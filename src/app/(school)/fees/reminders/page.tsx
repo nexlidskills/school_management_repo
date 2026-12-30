@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { contextOf, requireSchoolUser } from "@/lib/auth/session";
 import { withContext } from "@/lib/db";
 import { requireFeature } from "@/lib/guards";
-import { roleCan } from "@/lib/permissions";
 import { nairaWhole } from "@/lib/money";
 import { resolveFilters } from "@/lib/reports/engine";
 import { reportBySlug } from "@/lib/reports/defs";
@@ -17,8 +15,7 @@ import { BackLink } from "../ui";
 export const metadata: Metadata = { title: "Remind parents who owe" };
 
 export default async function FeeRemindersPage({ searchParams }: PageProps<"/fees/reminders">) {
-  const me = await requireSchoolUser("announcements.publish");
-  if (!roleCan(me.membership.role, "finance.view")) redirect("/dashboard?denied=1");
+  const me = await requireSchoolUser("finance.remind");
   await requireFeature(me, "finance");
   await requireFeature(me, "messaging");
   const def = reportBySlug("outstanding")!;

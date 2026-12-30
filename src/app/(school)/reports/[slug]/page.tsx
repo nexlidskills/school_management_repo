@@ -146,7 +146,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/r
             <p className="text-sm"><b>{table.subtitle}</b> · {table.rows.length} row{table.rows.length === 1 ? "" : "s"}</p>
             {table.rows.length ? (
               <span className="flex flex-wrap gap-2">
-                {def.slug === "outstanding" && roleCan(role, "announcements.publish") && features.has("messaging") ? (
+                {def.slug === "outstanding" && roleCan(role, "finance.remind") && features.has("messaging") ? (
                   <Link href={`/fees/reminders?${q}`} className="btn btn-sm">Remind parents who owe</Link>
                 ) : null}
                 <a href={`/reports/${def.slug}/csv?${q}`} className="btn btn-ghost btn-sm" download>Download CSV</a>

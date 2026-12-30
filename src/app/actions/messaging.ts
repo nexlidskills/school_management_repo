@@ -125,7 +125,10 @@ export async function publishAnnouncement(_: FormState, form: FormData): Promise
 
 /** Withdraws a published announcement: recipients no longer see it; the record stays. */
 export async function withdrawAnnouncement(_: FormState, form: FormData): Promise<FormState> {
-  const { me } = await sender();
+  // Senders, and bursars for their own fee reminders (the database checks which).
+  const me = await requireSchoolUser();
+  const r0 = me.membership.role;
+  if (!roleCan(r0, "announcements.publish") && !roleCan(r0, "announcements.class") && !roleCan(r0, "finance.remind")) redirect("/dashboard?denied=1");
   const id = parseId(form.get("id"));
   const reason = String(form.get("reason") ?? "").trim().slice(0, 300);
   if (!id) return { error: "Announcement not found." };

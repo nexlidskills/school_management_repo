@@ -32,6 +32,7 @@ export type Permission =
   | "finance.view"
   | "finance.manage"
   | "finance.approve"
+  | "finance.remind"
   | "payments.reverse.request"
   | "payments.reverse.approve"
   | "expenses.manage"
@@ -51,7 +52,7 @@ export type Permission =
 const ALL_SCHOOL: Permission[] = [
   "dashboard.view", "school.edit", "users.view", "users.manage", "audit.view",
   "students.view", "students.manage", "academics.manage", "promotion.manage", "promotion.view", "attendance.record", "attendance.view",
-  "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage", "finance.approve",
+  "scores.enter", "results.review", "results.approve", "finance.view", "finance.manage", "finance.approve", "finance.remind",
   "payments.reverse.request", "payments.reverse.approve", "expenses.manage", "expenses.void",
   "payroll.manage", "payroll.approve", "payslips.own", "staff.manage", "announcements.view", "announcements.publish",
   "reports.academic", "reports.financial", "reports.admin",
@@ -60,7 +61,7 @@ const ALL_SCHOOL: Permission[] = [
 export const ROLE_PERMISSIONS: Record<SchoolRole, Permission[]> = {
   school_admin: ALL_SCHOOL,
   bursar: [
-    "dashboard.view", "students.view", "students.manage", "finance.view", "finance.manage",
+    "dashboard.view", "students.view", "students.manage", "finance.view", "finance.manage", "finance.remind",
     "payments.reverse.request", "expenses.manage", "reports.financial", "announcements.view",
     "payroll.manage", "payslips.own",
   ],

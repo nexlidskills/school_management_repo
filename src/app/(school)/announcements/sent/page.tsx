@@ -5,21 +5,23 @@ import { withContext } from "@/lib/db";
 import { roleCan } from "@/lib/permissions";
 import { AUDIENCE_LABELS, sentList } from "@/lib/messaging";
 import { Empty, Notice, PageHeader, Section, formatDateTime } from "@/components/ui";
-import { AnnTabs, StatusChip, senderUser } from "../ui";
+import { AnnTabs, StatusChip, canSend, ownSentUser } from "../ui";
 
 export const metadata: Metadata = { title: "Sent announcements" };
 
 export default async function SentPage({ searchParams }: PageProps<"/announcements/sent">) {
-  const me = await senderUser();
+  const me = await ownSentUser();
+  const reminders = !canSend(me.membership.role);
   const admin = roleCan(me.membership.role, "announcements.publish");
   const sp = await searchParams;
   const list = await withContext(contextOf(me), (tx) => sentList(tx, !admin));
 
   return (
     <>
-      <PageHeader title={admin ? "Sent announcements and drafts" : "My announcements"}
+      <PageHeader title={admin ? "Sent announcements and drafts" : reminders ? "My fee reminders" : "My announcements"}
         intro={admin
           ? "Every announcement of the school, who it went to and how many have read it."
+          : reminders ? "Fee reminders you sent to the parents of pupils who owe, and how many have read them. Send a new one from Reports → Outstanding fees (debtors)."
           : "Announcements you wrote for the parents of your classes."} />
       <AnnTabs current="/announcements/sent" role={me.membership.role} />
       {sp.done === "deleted" ? <Notice tone="ok">Draft deleted.</Notice> : null}

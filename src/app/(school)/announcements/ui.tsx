@@ -17,6 +17,17 @@ export function canSend(role: SchoolRole) {
   return roleCan(role, "announcements.publish") || roleCan(role, "announcements.class");
 }
 
+/** Anyone who sends something: announcements, or (the bursar) fee reminders to parents who owe. */
+export function canSendOwn(role: SchoolRole) {
+  return canSend(role) || roleCan(role, "finance.remind");
+}
+
+export async function ownSentUser(): Promise<SchoolUser> {
+  const me = await announcementsUser();
+  if (!canSendOwn(me.membership.role)) redirect("/announcements");
+  return me;
+}
+
 export async function senderUser(): Promise<SchoolUser> {
   const me = await announcementsUser();
   if (!canSend(me.membership.role)) redirect("/announcements");
@@ -28,6 +39,8 @@ export function AnnTabs({ current, role, unread }: { current: string; role: Scho
   if (canSend(role)) {
     items.push({ href: "/announcements/sent", label: roleCan(role, "announcements.publish") ? "Sent and drafts" : "My announcements" });
     items.push({ href: "/announcements/new", label: "New announcement" });
+  } else if (canSendOwn(role)) {
+    items.push({ href: "/announcements/sent", label: "My fee reminders" });
   }
   return <Tabs current={current} items={items} />;
 }

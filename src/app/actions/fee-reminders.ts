@@ -11,7 +11,6 @@ import { contextOf, requestIp, requireSchoolUser } from "@/lib/auth/session";
 import { audit } from "@/lib/audit";
 import { dbRefusal, zodErrors } from "@/lib/action-errors";
 import { hasFeature } from "@/lib/guards";
-import { roleCan } from "@/lib/permissions";
 import { owingStudents } from "@/lib/fee-reminders";
 import type { FormState } from "./auth";
 
@@ -27,8 +26,7 @@ const schema = z.object({
  * the school sees who has read it. Nothing is sent by SMS or WhatsApp.
  */
 export async function sendFeeReminder(_: FormState, form: FormData): Promise<FormState> {
-  const me = await requireSchoolUser("announcements.publish");
-  if (!roleCan(me.membership.role, "finance.view")) redirect("/dashboard?denied=1");
+  const me = await requireSchoolUser("finance.remind");
   if (!(await hasFeature(me, "finance")) || !(await hasFeature(me, "messaging")))
     return { error: "Fee reminders need fees and announcements on your school's plan." };
   const p = schema.safeParse({ title: form.get("title"), body: form.get("body") });
@@ -48,8 +46,8 @@ export async function sendFeeReminder(_: FormState, form: FormData): Promise<For
       const owing = await owingStudents(tx, termId, arm?.label ?? null);
       if (!owing.length) return { error: "No current pupil owes for this choice, so there is no one to remind." };
       const a = await one<{ id: number }>(tx, sql`
-        insert into announcements(school_id, title, body, audience, channels, created_by, created_by_name)
-        values (${me.membership.schoolId}, ${p.data.title}, ${p.data.body}, 'students', array['in_app'], ${me.userId}, ${me.fullName})
+        insert into announcements(school_id, title, body, audience, kind, channels, created_by, created_by_name)
+        values (${me.membership.schoolId}, ${p.data.title}, ${p.data.body}, 'students', 'fee_reminder', array['in_app'], ${me.userId}, ${me.fullName})
         returning id`);
       id = a!.id;
       for (const s of owing)
