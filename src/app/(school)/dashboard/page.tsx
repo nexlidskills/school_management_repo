@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { rows } from "@/lib/db";
@@ -21,6 +22,8 @@ import { auditLogs, memberships, schools, features as featuresT, plans } from "@
 import { MODULES, canUseModule, moduleHref } from "@/lib/features";
 import { ROLE_LABELS, roleCan, type SchoolRole } from "@/lib/permissions";
 import { Notice, PageHeader, Section, Stat, StatRow, formatDateTime, formatDate } from "@/components/ui";
+import { ChartCard, ClassBars, FeeRing, QuickActions, TermCalendar, WeekBars, type CalEvent, type QuickAction } from "@/components/dashboard-widgets";
+import { todayLagos } from "@/lib/school";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -29,6 +32,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
   const role = me.membership.role;
   const enabled = await getSchoolFeatures(me.membership.schoolId);
   const sp = await searchParams;
+  const today = todayLagos();
+  const month = typeof sp.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month) ? sp.month : today.slice(0, 7);
 
   const data = await withContext(contextOf(me), async (tx) => {
     const [school] = await tx
@@ -140,13 +145,83 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     // End of session: the promotion list, for administrators in the third term.
     const promo = enabled.has("academics") && role === "school_admin" ? await waitingDecisions(tx) : null;
     const classListsWaiting = academics && roleCan(role, "students.manage") ? await pendingClassLists(tx) : 0;
-    return { classListsWaiting, school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo, intake, payments, expensesRecent };
+    // Charts: attendance week by week this term, and pupils in each class (administrators and the bursar).
+    const weeks = attTerm && role === "school_admin" ? await rows<{ wk: string; ok: number; base: number }>(tx, sql`
+      select date_trunc('week', g.taken_on)::date::text as wk,
+             count(*) filter (where r.status in ('present','late'))::int as ok,
+             count(*) filter (where r.status <> 'excused')::int as base
+      from attendance_registers g join attendance_records r on r.register_id = g.id
+      where g.taken_on between ${attTerm.starts_on}::date and ${attTerm.ends_on}::date
+      group by 1 order by 1`) : [];
+    const byClass = academics && (role === "school_admin" || role === "bursar") ? await rows<{ label: string; n: number }>(tx, sql`
+      select c.name as label, count(*)::int as n
+      from enrollments e join class_arms a on a.id = e.class_arm_id join classes c on c.id = a.class_id
+      join academic_sessions x on x.id = e.session_id and x.status = 'active'
+      join students s on s.id = e.student_id and s.status = 'active'
+      where e.status = 'active' group by c.name, c.sort_order order by c.sort_order`) : [];
+    // Calendar: term dates and holidays around the month shown.
+    const calTerms = academics ? await rows<{ name: string; starts_on: string; ends_on: string; next_term_begins_on: string | null }>(tx, sql`
+      select t.name, t.starts_on::text, t.ends_on::text, t.next_term_begins_on::text from terms t
+      where t.ends_on >= (${month + "-01"}::date - interval '6 months') and t.starts_on <= (${month + "-01"}::date + interval '12 months')`) : [];
+    const holidays = await rows<{ name: string; starts_on: string; ends_on: string }>(tx, sql`
+      select name, starts_on::text, ends_on::text from school_holidays
+      where ends_on >= (${month + "-01"}::date - interval '6 months') and starts_on <= (${month + "-01"}::date + interval '12 months')`);
+    return { weeks, byClass, calTerms, holidays, classListsWaiting, school, counts, feats, recent, term, levels, staffCount, myClasses, children, att, cards, resultQueue, sheetQueue, fin, balances, notices, runs, spend, slip, promo, intake, payments, expensesRecent };
   });
   const activeStudents = data.levels.reduce((n, l) => n + l.n, 0);
 
   const count = (r: SchoolRole) => data.counts.find((c) => c.role === r)?.n ?? 0;
   const myModules = MODULES.filter((m) => canUseModule(m, (p) => roleCan(role, p)) && (!m.feature || enabled.has(m.feature)));
   const first = me.fullName.split(" ").slice(-2).join(" ");
+
+  // Quick actions: the everyday jobs for this role, on this school's plan.
+  const can = (p: Parameters<typeof roleCan>[1]) => roleCan(role, p);
+  const quick: QuickAction[] = [
+    enabled.has("finance") && can("finance.manage") ? { href: "/fees/payments/new", label: "Record a payment", hint: "Receipt at once", icon: "pay" } : null,
+    enabled.has("finance") && role === "bursar" ? { href: "/fees/setup#issue", label: "Issue bills", hint: "For this term", icon: "bills" } : null,
+    enabled.has("academics") && can("students.manage") ? { href: "/students/new", label: "Add a pupil", hint: "Admit a new pupil", icon: "pupil" } : null,
+    enabled.has("attendance") && role !== "bursar" && can("attendance.view") ? { href: "/attendance", label: role === "teacher" ? "Take the register" : "Today's attendance", hint: role === "teacher" ? "Your classes" : "Who is absent", icon: "register" } : null,
+    enabled.has("results") && role === "teacher" ? { href: "/results", label: "Enter scores", hint: "Your score sheets", icon: "scores" } : null,
+    enabled.has("results") && can("results.approve") ? { href: "/results/approvals", label: "Approve results", hint: "Report cards", icon: "approve" } : null,
+    enabled.has("messaging") && (can("announcements.publish") || can("announcements.class")) ? { href: "/announcements/new", label: "Send an announcement", hint: role === "teacher" ? "To your class's parents" : "To parents or staff", icon: "notice" } : null,
+    enabled.has("expenses") && can("expenses.manage") ? { href: "/expenses/new", label: "Record an expense", hint: "Money going out", icon: "expense" } : null,
+  ].filter((a): a is QuickAction => a !== null);
+
+  // Charts for administrators and the bursar.
+  const charts: ReactNode[] = [];
+  if (data.fin && data.fin.bills) {
+    const f = data.fin;
+    charts.push(
+      <ChartCard key="fees" title="Fees this term" href="/fees" link="Open fees" footer={`${naira(f.today)} received today · ${f.owing} bill${f.owing === 1 ? "" : "s"} still owing`}>
+        <FeeRing paid={Number(f.paid)} billed={Number(f.billed)} paidLabel={naira(f.paid)} owedLabel={naira(Number(f.billed) - Number(f.paid))} />
+      </ChartCard>);
+  }
+  if (data.weeks.length && data.att) {
+    const weeks = data.weeks.map((w, i) => ({ label: `W${i + 1}`, pct: w.base ? Math.round((w.ok * 100) / w.base) : null }));
+    const all = data.weeks.reduce((t, w) => ({ ok: t.ok + w.ok, base: t.base + w.base }), { ok: 0, base: 0 });
+    charts.push(
+      <ChartCard key="att" title="Attendance this term" href="/attendance/summary" link="Summary"
+        footer={`${all.base ? Math.round((all.ok * 1000) / all.base) / 10 : 0}% present or late, week by week. Amber: below the ${data.att.flag}% flag.`}>
+        <WeekBars weeks={weeks} flag={data.att.flag} />
+      </ChartCard>);
+  }
+  if (data.byClass.length) {
+    charts.push(
+      <ChartCard key="classes" wide title="Pupils by class" href="/students" link="Students" footer={`${data.byClass.reduce((n, c) => n + c.n, 0)} pupils in classes this session`}>
+        <ClassBars classes={data.byClass} />
+      </ChartCard>);
+  }
+
+  // Calendar: term dates and holidays.
+  const events: CalEvent[] = [
+    ...data.holidays.map((h) => ({ from: h.starts_on, to: h.ends_on, label: h.name, kind: "holiday" as const })),
+    ...data.calTerms.flatMap((t) => [
+      { from: t.starts_on, to: t.starts_on, label: `${t.name} begins`, kind: "term" as const },
+      { from: t.ends_on, to: t.ends_on, label: `${t.name} ends`, kind: "term" as const },
+      ...(t.next_term_begins_on && !data.calTerms.some((x) => x.starts_on === t.next_term_begins_on)
+        ? [{ from: t.next_term_begins_on, to: t.next_term_begins_on, label: "Next term begins", kind: "term" as const }] : []),
+    ]),
+  ];
 
   return (
     <>
@@ -162,18 +237,6 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         <Notice tone="warn">This school is on a trial of the {data.school.plan} plan{data.school.ends ? ` until ${formatDate(data.school.ends)}` : ""}.</Notice>
       ) : null}
 
-      {data.notices.length ? (
-        <Section title="New announcements" aside={<Link href="/announcements" className="text-sm font-semibold text-teal underline">All announcements</Link>}>
-          <ul>
-            {data.notices.map((n) => (
-              <li key={n.id} className="border-b border-rule py-2.5">
-                <Link href={`/announcements/${n.id}`} className="font-bold underline">{n.title}</Link>
-                <br /><span className="text-sm text-muted">{n.published_by_name} · {formatDateTime(n.published_at)}</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ) : null}
 
       {data.classListsWaiting ? (
         <Notice tone="warn">
@@ -187,6 +250,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       ) : enabled.has("academics") && role === "school_admin" ? (
         <Notice tone="warn">No term is current. <Link href="/academics" className="underline">Set the current term</Link>.</Notice>
       ) : null}
+
+      <QuickActions actions={quick} />
+
+      <div className="grid gap-x-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0">
 
       {role === "school_admin" ? (
         <StatRow>
@@ -203,6 +271,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           <Stat value={data.school.plan} label="Plan" note={`${enabled.size} of ${data.feats.length} features`} />
         </StatRow>
       ) : null}
+      {charts.length ? <div className="mb-8 grid gap-4 md:grid-cols-2">{charts}</div> : null}
+
       {data.att && data.att.day && role !== "parent" ? (() => {
         const a = data.att;
         const low = a.summaries.filter((x) => { const p = attendancePercent(x); return p !== null && p < a.flag; }).length;
@@ -226,11 +296,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </StatRow>
       ) : null}
 
-      {data.fin ? (() => {
+      {data.fin && (!data.fin.bills || data.fin.pending_adj || data.fin.pending_rev) ? (() => {
         const f = data.fin;
-        const rate = Number(f.billed) ? Math.round((Number(f.paid) / Number(f.billed)) * 100) : null;
         return (
-          <Section title="Fees this term" aside={<Link href="/fees" className="text-sm text-teal underline">Open fees</Link>}>
+          <Section title={f.bills ? "Fees: waiting for a decision" : "Fees this term"} aside={<Link href="/fees" className="text-sm text-teal underline">Open fees</Link>}>
             {role === "school_admin" && (f.pending_adj || f.pending_rev) ? (
               <Notice tone="warn">Waiting for your approval: {[
                 f.pending_adj ? `${f.pending_adj} discount request${f.pending_adj === 1 ? "" : "s"}` : null,
@@ -243,11 +312,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
                 f.pending_rev ? `${f.pending_rev} payment reversal${f.pending_rev === 1 ? "" : "s"}` : null,
               ].filter(Boolean).join(" and ")}.</Notice>
             ) : null}
-            {f.bills ? (
-              <p className="text-sm">
-                <b>{naira(f.paid)}</b> paid of <b>{naira(f.billed)}</b> billed{rate != null ? ` (${rate}%)` : ""} · <b>{naira(Number(f.billed) - Number(f.paid))}</b> outstanding on {f.owing} bill{f.owing === 1 ? "" : "s"} · {naira(f.today)} received today
-              </p>
-            ) : <p className="text-sm text-muted">No bills issued for this term yet. <Link className="underline" href="/fees/setup#issue">Issue bills</Link></p>}
+            {f.bills ? null : <p className="text-sm text-muted">No bills issued for this term yet. <Link className="underline" href="/fees/setup#issue">Issue bills</Link></p>}
           </Section>
         );
       })() : null}
@@ -424,8 +489,25 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
           </Section>
         ) : null}
 
+      </div>
+      </div>
+
+      <aside className="min-w-0">
+        {enabled.has("academics") || data.holidays.length ? <TermCalendar month={month} today={today} events={events} baseHref="/dashboard" /> : null}
+        {data.notices.length ? (
+        <Section title="Announcements" aside={<Link href="/announcements" className="text-sm font-semibold text-teal underline">All</Link>}>
+          <ul>
+            {data.notices.map((n) => (
+              <li key={n.id} className="border-b border-rule py-2.5">
+                <Link href={`/announcements/${n.id}`} className="font-bold underline">{n.title}</Link>
+                <br /><span className="text-sm text-muted">{n.published_by_name} · {formatDateTime(n.published_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
         {data.recent.length ? (
-          <Section title="Recent activity" aside={<Link href="/activity" className="text-sm font-semibold text-teal underline">All activity</Link>}>
+          <Section title="Recent activity" aside={<Link href="/activity" className="text-sm font-semibold text-teal underline">All</Link>}>
             <ul>
               {data.recent.map((a) => (
                 <li key={a.id} className="border-b border-rule py-2.5">
@@ -436,6 +518,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
             </ul>
           </Section>
         ) : null}
+      </aside>
       </div>
     </>
   );
